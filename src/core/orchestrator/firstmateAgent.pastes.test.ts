@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { drained, fakeClockEachTest, setup } from "../../../tests/helpers/firstmateHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { prepareComposerTurn } from "../composerTurn";
-import { initOverflowDir, type MessageFile, withPastedFiles } from "../overflow";
+import { initOverflowDir } from "../overflow";
 
 // Intent: pasted words reach the first mate whole within the main message's
 // combined send limit; over it, and in replies, the preview policy stays.
@@ -45,7 +45,7 @@ describe("pasted words delivered to the first mate", () => {
     expect(sent).toContain(
       `${document.slice(0, 2000).trimEnd()}\n[truncated ${document.length - 2000} more characters; full text: ${file?.path}]`,
     );
-    expect(sent).not.toContain(paste);
+    expect(sent).not.toContain(document.slice(2000, 2300));
     expect(readFileSync(file?.path ?? "", "utf8")).toBe(document);
   });
 
@@ -74,13 +74,29 @@ describe("pasted words delivered to the first mate", () => {
     },
   );
 
-  it("keeps the default preview used by card replies even when a paste would fit a main message", () => {
+  it("keeps a card reply's paste preview even when the first mate answers the card", async () => {
+    const h = setup();
     initOverflowDir(scratchDir("reply-paste-preview-"));
-    const kept: MessageFile[] = [];
-    const text = withPastedFiles("Explain these keys.", [{ text: paste }], kept);
-    expect(text).toBe(
-      `Explain these keys.\n\n${paste.slice(0, 2000).trimEnd()}\n[truncated 1000 more characters; full text: ${kept[0]?.path}]`,
+    const cardId = h.supervisor.addFirstmateCard({
+      title: "Key reference",
+      body: "<p>The composer keeps the platform's editing keys.</p>",
+      actions: [],
+    });
+    const thread = h.supervisor.cardActions.replyToCard(
+      cardId,
+      "Explain these keys.",
+      undefined,
+      undefined,
+      undefined,
+      [{ text: paste }],
     );
-    expect(readFileSync(kept[0]?.path ?? "", "utf8")).toBe(paste);
+    await drained(h.session, 1);
+    const text = thread.messages.at(-1)?.text ?? "";
+    const path = /full text: (.+)\]$/.exec(text)?.[1] ?? "";
+    expect(text).toBe(
+      `Explain these keys.\n\n${paste.slice(0, 2000).trimEnd()}\n[truncated 1000 more characters; full text: ${path}]`,
+    );
+    expect(h.session.prompts.join("\n")).toContain(text);
+    expect(readFileSync(path, "utf8")).toBe(paste);
   });
 });
