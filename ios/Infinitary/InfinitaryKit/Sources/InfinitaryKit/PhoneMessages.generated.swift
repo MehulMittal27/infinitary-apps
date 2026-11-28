@@ -3234,6 +3234,7 @@ public enum PhoneMessages {
     public static func `settingsCostLimitDescriptionOff`() -> String { PhoneWords.format("settingsCostLimitDescriptionOff", []) }
     public static func `settingsCostLimitDescriptionRecent`(`asked`: String, `days`: String, `limit`: String, `tasks`: String) -> String { PhoneWords.format("settingsCostLimitDescriptionRecent", [`asked`, `days`, `limit`, `tasks`]) }
     public static func `settingsCostLimitDescriptionUnread`() -> String { PhoneWords.format("settingsCostLimitDescriptionUnread", []) }
+    public static func `settingsCostLimitSearchWords`() -> String { PhoneWords.format("settingsCostLimitSearchWords", []) }
     public static func `settingsCostLimitSwitchLabel`() -> String { PhoneWords.format("settingsCostLimitSwitchLabel", []) }
     public static func `settingsCostLimitTitle`() -> String { PhoneWords.format("settingsCostLimitTitle", []) }
     public static func `settingsDecisionUseKindReads`() -> String { PhoneWords.format("settingsDecisionUseKindReads", []) }
@@ -3641,6 +3642,8 @@ public enum PhoneMessages {
     public static func `settingsGeneralYourPanels`() -> String { PhoneWords.format("settingsGeneralYourPanels", []) }
     public static func `settingsGeneralYourPanelsOn`() -> String { PhoneWords.format("settingsGeneralYourPanelsOn", []) }
     public static func `settingsGeneralYourPanelsSafeMode`() -> String { PhoneWords.format("settingsGeneralYourPanelsSafeMode", []) }
+    public static func `settingsHomeUpdateSearchLabel`() -> String { PhoneWords.format("settingsHomeUpdateSearchLabel", []) }
+    public static func `settingsInboxDeleteSearchLabel`() -> String { PhoneWords.format("settingsInboxDeleteSearchLabel", []) }
     public static func `settingsIntegrationsActionCount`(`count`: Int) -> String { PhoneWords.format("settingsIntegrationsActionCount", [`count`]) }
     public static func `settingsIntegrationsActionsLabel`(`name`: String) -> String { PhoneWords.format("settingsIntegrationsActionsLabel", [`name`]) }
     public static func `settingsIntegrationsAs`(`account`: String) -> String { PhoneWords.format("settingsIntegrationsAs", [`account`]) }
@@ -3809,6 +3812,7 @@ public enum PhoneMessages {
     public static func `settingsModelsSummaryDecisionsUnanswered`() -> String { PhoneWords.format("settingsModelsSummaryDecisionsUnanswered", []) }
     public static func `settingsModelsSummaryNew`(`count`: String) -> String { PhoneWords.format("settingsModelsSummaryNew", [`count`]) }
     public static func `settingsModelsSummaryNotInUse`(`count`: String) -> String { PhoneWords.format("settingsModelsSummaryNotInUse", [`count`]) }
+    public static func `settingsOutsideDataSearchLabel`() -> String { PhoneWords.format("settingsOutsideDataSearchLabel", []) }
     public static func `settingsPanelsBottom`() -> String { PhoneWords.format("settingsPanelsBottom", []) }
     public static func `settingsPanelsCollapsed`() -> String { PhoneWords.format("settingsPanelsCollapsed", []) }
     public static func `settingsPanelsHeading`() -> String { PhoneWords.format("settingsPanelsHeading", []) }
@@ -4308,6 +4312,7 @@ public enum PhoneMessages {
     public static func `settingsTwoHomes`() -> String { PhoneWords.format("settingsTwoHomes", []) }
     public static func `settingsTwoHomesNamed`(`other`: String) -> String { PhoneWords.format("settingsTwoHomesNamed", [`other`]) }
     public static func `settingsTwoHomesStay`(`name`: String) -> String { PhoneWords.format("settingsTwoHomesStay", [`name`]) }
+    public static func `settingsUpdateChannelSearchLabel`() -> String { PhoneWords.format("settingsUpdateChannelSearchLabel", []) }
     public static func `settingsUsageAttributionRecorded`() -> String { PhoneWords.format("settingsUsageAttributionRecorded", []) }
     public static func `settingsUsageAttributionRequested`() -> String { PhoneWords.format("settingsUsageAttributionRequested", []) }
     public static func `settingsUsageAttributionServed`() -> String { PhoneWords.format("settingsUsageAttributionServed", []) }
@@ -8187,6 +8192,7 @@ extension PhoneWords {
         "settingsCostLimitDescriptionOff": [],
         "settingsCostLimitDescriptionRecent": ["asked", "days", "limit", "tasks"],
         "settingsCostLimitDescriptionUnread": [],
+        "settingsCostLimitSearchWords": [],
         "settingsCostLimitSwitchLabel": [],
         "settingsCostLimitTitle": [],
         "settingsDecisionUseKindReads": [],
@@ -8594,6 +8600,8 @@ extension PhoneWords {
         "settingsGeneralYourPanels": [],
         "settingsGeneralYourPanelsOn": [],
         "settingsGeneralYourPanelsSafeMode": [],
+        "settingsHomeUpdateSearchLabel": [],
+        "settingsInboxDeleteSearchLabel": [],
         "settingsIntegrationsActionCount": ["count"],
         "settingsIntegrationsActionsLabel": ["name"],
         "settingsIntegrationsAs": ["account"],
@@ -8762,6 +8770,7 @@ extension PhoneWords {
         "settingsModelsSummaryDecisionsUnanswered": [],
         "settingsModelsSummaryNew": ["count"],
         "settingsModelsSummaryNotInUse": ["count"],
+        "settingsOutsideDataSearchLabel": [],
         "settingsPanelsBottom": [],
         "settingsPanelsCollapsed": [],
         "settingsPanelsHeading": [],
@@ -9261,6 +9270,7 @@ extension PhoneWords {
         "settingsTwoHomes": [],
         "settingsTwoHomesNamed": ["other"],
         "settingsTwoHomesStay": ["name"],
+        "settingsUpdateChannelSearchLabel": [],
         "settingsUsageAttributionRecorded": [],
         "settingsUsageAttributionRequested": [],
         "settingsUsageAttributionServed": [],

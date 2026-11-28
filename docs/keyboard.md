@@ -654,6 +654,8 @@ Dictation writes into the field that has focus - the main message, a card's repl
 It lists every window command but itself, in the catalog's order, each with its first key, and with the reason beside any that cannot run now, read as the window would stand once search closes.
 Typed words narrow the list to the commands whose words hold every one, its label's and the other words it is found by (`commandMatches`); ↑ and ↓ choose, Enter runs the chosen command when it can run, Escape or ⌘K closes it.
 While it is open its keys reach nothing underneath, and the window's other commands refuse ("Command search is open").
+A nonempty query also finds offered settings by their labels and cataloged aliases, including English names in another language, and lists them under their sections.
+Choosing a setting opens its section and focuses the row without changing its value; a later press cancels a focus still waiting for the row to mount.
 
 Closing gives focus back at once to what had it (`closeCommandSearch`), and only then does a chosen command run, so a command that moves focus moves it from there.
 When focus was inside a card's or a panel's frame, the field inside it gets it back with its caret, as when the picture viewer closes ("Cards and frames"), unless the chosen command moves focus on.

@@ -3088,6 +3088,7 @@
 "settingsCostLimitDescriptionOff" = "Las tareas nunca se detienen a preguntar por el costo. Activa esta opción para que una tarea te pregunte antes de gastar más.";
 "settingsCostLimitDescriptionRecent" = "Una tarea y el trabajo que depende de ella se detienen en un punto seguro y te preguntan cuando su gasto estimado supera %3$@, según la estimación de Configuración → Uso. En los últimos %2$@ días, %1$@ de %4$@ tareas habrían preguntado.";
 "settingsCostLimitDescriptionUnread" = "Una tarea y el trabajo que depende de ella se detienen en un punto seguro y te preguntan antes de gastar más.";
+"settingsCostLimitSearchWords" = "límite de gasto presupuesto coste";
 "settingsCostLimitSwitchLabel" = "Preguntar antes de que una tarea gaste más";
 "settingsCostLimitTitle" = "Preguntar antes de que una tarea gaste más de";
 "settingsDecisionUseKindReads" = "Cada tarea nueva se ejecuta con un modelo adecuado al trabajo, así que las tareas sencillas gastan menos de la asignación de tu plan. Para ello, lee el título y el objetivo de la tarea, tus palabras, su proyecto y el trabajo relacionado.";
@@ -3484,6 +3485,8 @@
 "settingsGeneralYourPanels" = "Tus paneles";
 "settingsGeneralYourPanelsOn" = "Los paneles que tu primer oficial creó para ti y los que agregaste. Desactivado los quita todos hasta que vuelvas a activarlos.";
 "settingsGeneralYourPanelsSafeMode" = "Se desactivaron porque la app se cerró dos veces justo después de iniciarse. Vuelve a activarlos cuando quieras.";
+"settingsHomeUpdateSearchLabel" = "Actualizar el equipo del primer oficial";
+"settingsInboxDeleteSearchLabel" = "Eliminar notas del buzón de Infinitary";
 "settingsIntegrationsActionsLabel" = "Acciones de %1$@";
 "settingsIntegrationsAs" = "como %1$@";
 "settingsIntegrationsCheckNow" = "Comprobar ahora";
@@ -3651,6 +3654,7 @@
 "settingsModelsSummaryDecisionsUnanswered" = "decisiones sin responder";
 "settingsModelsSummaryNew" = "nuevos: %1$@";
 "settingsModelsSummaryNotInUse" = "sin usar: %1$@";
+"settingsOutsideDataSearchLabel" = "Eliminar datos externos";
 "settingsPanelsBottom" = "Abajo";
 "settingsPanelsCollapsed" = "Contraído";
 "settingsPanelsHeading" = "Paneles";
@@ -4136,6 +4140,7 @@
 "settingsTwoHomes" = "Otra computadora también dice ser la computadora de tu primer oficial, después de tomar el relevo por su cuenta.";
 "settingsTwoHomesNamed" = "%1$@ también dice ser la computadora de tu primer oficial, después de tomar el relevo por su cuenta.";
 "settingsTwoHomesStay" = "Este Mac se queda con %1$@. Conserva uno en Configuración → Dispositivos en cualquiera de los dos; el otro se detiene y guarda una copia.";
+"settingsUpdateChannelSearchLabel" = "Canal de actualizaciones";
 "settingsUsageAttributionRecorded" = "Algunos registros son de antes de que los modelos se guardaran por separado: nombran el modelo registrado entonces, y los totales antiguos de Claude pueden incluir otros modelos.";
 "settingsUsageAttributionRequested" = "Nombrado según el modelo que pidió la app; el proveedor no dijo qué modelo respondió.";
 "settingsUsageAttributionServed" = "Nombrado por el proveedor que respondió.";

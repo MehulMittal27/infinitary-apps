@@ -1,14 +1,23 @@
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { usePresence } from "../ambient/presence";
 import { crewOrbit } from "../character/crew/crewSignal";
 import { Input, KeyCap } from "../design";
 import { thisDesktop } from "../design/core/desktop";
 import { useInstalledKeymap } from "../design/core/installedKeys";
 import { usePopoverPresence } from "../design/motion";
+import { settingSearchRows } from "../settings/searchTargets";
 import { commandRows, stepSelection } from "./commandRows";
-import { closeCommandSearch, runWindowCommand, windowCommandRefusal } from "./shellCommands";
+import { useProjectFocus } from "./projectFocus";
+import {
+  closeCommandSearch,
+  openSettingRow,
+  runWindowCommand,
+  windowCommandRefusal,
+} from "./shellCommands";
 import { useShellStore } from "./store";
+import { useUpdateState } from "./updateState";
 
 /**
  * Command search (docs/keyboard.md; design skill
@@ -61,8 +70,83 @@ function SearchPanel({
   // The window as it would stand once search closes: every row is read
   // again whenever the shell changes, so a reason never goes stale.
   const shell = useShellStore();
-  const { bindings, panels } = useInstalledKeymap();
-  const rows = commandRows(
+  const { bindings, panels, saved } = useInstalledKeymap();
+  const projectsShown = useProjectFocus().shown;
+  const watched = usePresence((s) => s.watched);
+  const desktop = thisDesktop();
+  const update = useUpdateState();
+  const [availability, setAvailability] = useState({
+    overlay: false,
+    localSeat: false,
+    contribution: false,
+    inbox: false,
+    outsideData: false,
+  });
+  useEffect(() => {
+    if (!open) {
+      setAvailability({
+        overlay: false,
+        localSeat: false,
+        contribution: false,
+        inbox: false,
+        outsideData: false,
+      });
+      return;
+    }
+    let live = true;
+    void window.infinitary.cardOverlay
+      .settings()
+      .then((value) => {
+        if (live)
+          setAvailability((previous) => ({
+            ...previous,
+            overlay: value.problem !== "unsupported",
+          }));
+      })
+      .catch(() => {});
+    void window.infinitary.settings
+      .getLocalOrchestrator()
+      .then((value) => {
+        if (live) setAvailability((previous) => ({ ...previous, localSeat: value.available }));
+      })
+      .catch(() => {});
+    void window.infinitary.settings
+      .getSharing()
+      .then((value) => {
+        if (live)
+          setAvailability((previous) => ({ ...previous, contribution: value.termsPublished }));
+      })
+      .catch(() => {});
+    void window.infinitary.integrations
+      .list()
+      .then((value) => {
+        if (live)
+          setAvailability((previous) => ({
+            ...previous,
+            inbox: value.integrations.some((integration) => integration.kind === "inbox"),
+          }));
+      })
+      .catch(() => {});
+    void window.infinitary.retention
+      .scope()
+      .then((value) => {
+        if (live)
+          setAvailability((previous) => ({
+            ...previous,
+            outsideData: (value.kept?.length ?? 0) > 0,
+          }));
+      })
+      .catch(() => {});
+    const stop = window.infinitary.cardOverlay.onSettings((value) => {
+      if (live)
+        setAvailability((previous) => ({ ...previous, overlay: value.problem !== "unsupported" }));
+    });
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [open]);
+  const commands = commandRows(
     query,
     (id) => windowCommandRefusal(id, { ...shell, commandSearchOpen: false }),
     bindings,
@@ -74,6 +158,27 @@ function SearchPanel({
       ? { "computers.previous": m.crewPreviousProjects(), "computers.next": m.crewNextProjects() }
       : {},
   );
+  const rows = [
+    ...commands,
+    ...settingSearchRows(query, {
+      remote: shell.thisMac?.role === "view",
+      dock: desktop.dock,
+      material: desktop.material,
+      byCommand:
+        shell.thisMac?.role === "home" &&
+        shell.thisMac.byCommand === true &&
+        !shell.thisMac.command,
+      projectsShown,
+      crewGrouped: shell.crewGrouping === "project",
+      watched,
+      tmux: saved.preset === "tmux",
+      ...availability,
+      channelChoice: Boolean(update.status?.channelChoice),
+      homeResets: shell.thisMac?.role === "view" && Boolean(shell.thisMac.homeResets),
+      homeUpdates: shell.thisMac?.role === "view" && Boolean(shell.thisMac.homeUpdates),
+      needsUpdateThere: shell.thisMac?.role === "view" && shell.thisMac.needsUpdateThere === true,
+    }),
+  ];
   const at = rows.length === 0 ? -1 : Math.min(selected, rows.length - 1);
   const chosen = at >= 0 ? rows[at] : undefined;
   const listId = useId();
@@ -116,7 +221,8 @@ function SearchPanel({
     const row = rows[index];
     if (!row || row.refusal !== null) return;
     closeCommandSearch();
-    runWindowCommand(row.id, "command-search");
+    if ("setting" in row) openSettingRow(row.setting.section, row.setting.id);
+    else runWindowCommand(row.id, "command-search");
   };
   const latest = useRef({ rows, at, choose });
   latest.current = { rows, at, choose };

@@ -648,6 +648,7 @@ function ProjectsFolderLine({ folder }: { folder: ReturnType<typeof useProjectsF
   return (
     <div
       data-setting="projects-folder"
+      tabIndex={-1}
       style={{ padding: "0 var(--space-4) var(--space-4)", fontSize: "var(--text-sm)" }}
     >
       {there && typed !== null ? (

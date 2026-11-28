@@ -26,7 +26,7 @@ import { NextKeysHint } from "./NextKeysHint";
 import { escapeToMaximizedCard, followNotTypingKeys, leaveMessageField } from "./notTypingKeys";
 import { applyTheme } from "./preferences";
 import { projectFocus } from "./projectFocus";
-import { followShellCommands } from "./shellCommands";
+import { followShellCommands, takeSettingLanding } from "./shellCommands";
 import { isHeldEntry, shownEntry } from "./stack";
 import { useShellStore } from "./store";
 import { TopBar } from "./TopBar";
@@ -139,7 +139,7 @@ export function App() {
   // Landing in settings moves focus to the back control so keyboard users
   // are not stranded in the previous screen's tree.
   useEffect(() => {
-    if (view === "settings") {
+    if (view === "settings" && !takeSettingLanding()) {
       backButtonRef.current?.focus();
     }
   }, [view]);
