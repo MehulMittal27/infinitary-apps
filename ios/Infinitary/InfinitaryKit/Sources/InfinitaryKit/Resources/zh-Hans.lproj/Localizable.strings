@@ -4140,7 +4140,7 @@
 "settingsTwoHomes" = "另一台电脑在自己接手后，也说它是大副的电脑。";
 "settingsTwoHomesNamed" = "%1$@ 在自己接手后，也说它是大副的电脑。";
 "settingsTwoHomesStay" = "这台 Mac 继续跟随 %1$@。请在任意一台的 设置 → 设备 中保留一个；另一个随后会停下并保留一份副本。";
-"settingsUpdateChannelSearchLabel" = "更新频道";
+"settingsUpdateChannelSearchLabel" = "更新渠道";
 "settingsUsageAttributionRecorded" = "部分记录早于模型分开记录之前：它们写的是当时记录的模型，较早的 Claude 总计可能包含其他模型。";
 "settingsUsageAttributionRequested" = "按应用请求的模型命名；服务商没有说明是哪个模型作答。";
 "settingsUsageAttributionServed" = "由作答的服务商命名。";

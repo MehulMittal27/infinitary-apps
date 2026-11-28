@@ -3485,7 +3485,7 @@
 "settingsGeneralYourPanels" = "あなたのパネル";
 "settingsGeneralYourPanelsOn" = "一等航海士があなたのために作ったパネルと、あなたが追加したパネルです。オフにすると、オンに戻すまですべて取り下げられます。";
 "settingsGeneralYourPanelsSafeMode" = "起動直後にアプリが2回閉じたため、オフにしました。準備ができたらオンに戻してください。";
-"settingsHomeUpdateSearchLabel" = "一等航海士のコンピュータを更新";
+"settingsHomeUpdateSearchLabel" = "一等航海士のコンピューターを更新";
 "settingsInboxDeleteSearchLabel" = "Infinitary 受信箱のメモを削除";
 "settingsIntegrationsActionsLabel" = "%1$@ の操作";
 "settingsIntegrationsAs" = "%1$@ として";
@@ -4140,7 +4140,7 @@
 "settingsTwoHomes" = "別のコンピューターも、自分で引き継いだあと一等航海士のコンピューターだと言っています。";
 "settingsTwoHomesNamed" = "%1$@ も、自分で引き継いだあと一等航海士のコンピューターだと言っています。";
 "settingsTwoHomesStay" = "この Mac は %1$@ のままです。どちらかの 設定 → デバイス で一方を残してください。もう一方は止まり、コピーを置きます。";
-"settingsUpdateChannelSearchLabel" = "更新チャネル";
+"settingsUpdateChannelSearchLabel" = "アップデートチャンネル";
 "settingsUsageAttributionRecorded" = "一部の記録はモデルを分けて記録する前のものです。当時記録されたモデル名を示しており、古い Claude の合計には他のモデルが含まれることがあります。";
 "settingsUsageAttributionRequested" = "アプリが要求したモデル名です。どのモデルが応答したかをプロバイダーは示していません。";
 "settingsUsageAttributionServed" = "応答したプロバイダーが示したモデル名です。";

@@ -17,7 +17,24 @@ const desktop = {
   channelChoice: false,
   homeResets: false,
   homeUpdates: false,
-  needsUpdateThere: false,
+  shownSections: [
+    "general",
+    "appearance",
+    "keyboard",
+    "projects",
+    "subscriptions",
+    "integrations",
+    "runbooks",
+  ],
+  renderedSections: [
+    "general",
+    "appearance",
+    "keyboard",
+    "projects",
+    "subscriptions",
+    "integrations",
+    "runbooks",
+  ],
   inbox: false,
   outsideData: false,
 };
@@ -47,17 +64,28 @@ describe("setting search (captain's settings search request)", () => {
 
   it("does not offer settings absent for the current computer", () => {
     expect(
-      settingSearchRows("spending limit", { ...desktop, remote: true, needsUpdateThere: true }),
+      settingSearchRows("spending limit", {
+        ...desktop,
+        remote: true,
+        renderedSections: ["appearance", "keyboard"],
+      }),
     ).toEqual([]);
     expect(
-      settingSearchRows("theme", { ...desktop, remote: true, needsUpdateThere: true }).map(
-        (row) => row.setting.id,
-      ),
+      settingSearchRows("theme", {
+        ...desktop,
+        remote: true,
+        renderedSections: ["appearance", "keyboard"],
+      }).map((row) => row.setting.id),
     ).toContain("theme");
     expect(search("inbox notes").map((row) => row.setting.id)).not.toContain("delete-inbox-notes");
     expect(
       settingSearchRows("inbox notes", { ...desktop, inbox: true }).map((row) => row.setting.id),
     ).toContain("delete-inbox-notes");
+    expect(
+      settingSearchRows("runbooks folder", { ...desktop, remote: true }).map(
+        (row) => row.setting.id,
+      ),
+    ).toContain("runbooks-folder");
     expect(search("dock").map((row) => row.setting.id)).toContain("show-in-dock");
     expect(
       settingSearchRows("dock", { ...desktop, remote: true }).map((row) => row.setting.id),

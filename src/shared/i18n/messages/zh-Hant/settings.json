@@ -1419,7 +1419,7 @@
   "settingsTwoHomes": "另一台電腦在自己接手後，也說它是大副的電腦。",
   "settingsTwoHomesNamed": "{other} 在自己接手後，也說它是大副的電腦。",
   "settingsTwoHomesStay": "這台 Mac 繼續跟隨 {name}。請在任一台的 設定 → 裝置 中保留一個；另一個隨後會停下並保留一份副本。",
-  "settingsUpdateChannelSearchLabel": "更新頻道",
+  "settingsUpdateChannelSearchLabel": "更新通道",
   "settingsUsageAttributionRecorded": "部分紀錄早於模型分開記錄之前：它們寫的是當時記錄的模型，較早的 Claude 總計可能包含其他模型。",
   "settingsUsageAttributionRequested": "依程式要求的模型命名；供應商沒有說明是哪個模型回應的。",
   "settingsUsageAttributionServed": "由回應的供應商命名。",

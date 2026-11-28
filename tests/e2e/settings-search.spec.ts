@@ -54,6 +54,20 @@ test("settings search opens and focuses a row without changing its setting", asy
         ).toBeFocused();
       }
     }
+    await page.evaluate(async () => {
+      await window.infinitary.repos.setup({ kind: "init", name: "wallet", key: "WAL" });
+      await window.infinitary.repos.setup({ kind: "init", name: "wallet-api", project: "WAL" });
+    });
+    await page.locator('[role="tab"][id$="-tab-projects"]').click();
+    await page.locator('[data-project-group="WAL"]').getByRole("button").click();
+    await expect(page.locator("[data-project-back]")).toBeVisible();
+    await pressWindowKey(app, "k", ["meta"]);
+    await search.field.fill("new projects go in");
+    await search.row("setting:projects/projects-folder").click();
+    await expect(
+      page.locator('[data-settings-section="projects"] [data-setting="projects-folder"]'),
+    ).toBeFocused();
+
     expect(
       await page.evaluate(async () => ({
         summary: await window.infinitary.settings.getSummaryPoint(),

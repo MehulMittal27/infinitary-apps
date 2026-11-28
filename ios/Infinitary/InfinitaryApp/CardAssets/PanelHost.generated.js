@@ -82030,15 +82030,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function settingsHomeUpdateSearchLabel() {
     switch (currentLanguage()) {
       case "ar":
-        return `تحديث كمبيوتر نائب القبطان`;
+        return `تحديث حاسوب نائب القبطان`;
       case "de":
         return `Computer des ersten Offiziers aktualisieren`;
       case "es":
-        return `Actualizar el equipo del primer oficial`;
+        return `Actualizar la computadora del primer oficial`;
       case "fr":
         return `Mettre à jour l’ordinateur du second`;
       case "ja":
-        return `一等航海士のコンピュータを更新`;
+        return `一等航海士のコンピューターを更新`;
       case "ko":
         return `일등항해사의 컴퓨터 업데이트`;
       case "pt-BR":
@@ -101325,21 +101325,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ar":
         return `قناة التحديث`;
       case "de":
-        return `Updatekanal`;
+        return `Update-Kanal`;
       case "es":
         return `Canal de actualizaciones`;
       case "fr":
         return `Canal de mise à jour`;
       case "ja":
-        return `更新チャネル`;
+        return `アップデートチャンネル`;
       case "ko":
         return `업데이트 채널`;
       case "pt-BR":
         return `Canal de atualização`;
       case "zh-Hans":
-        return `更新频道`;
+        return `更新渠道`;
       case "zh-Hant":
-        return `更新頻道`;
+        return `更新通道`;
       case "en-XA":
         return `[Ûþðáţé çĥáññéļ ~~~~~]`;
       case "ar-XB":

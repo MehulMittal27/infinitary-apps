@@ -7,6 +7,9 @@ import { Input, KeyCap } from "../design";
 import { thisDesktop } from "../design/core/desktop";
 import { useInstalledKeymap } from "../design/core/installedKeys";
 import { usePopoverPresence } from "../design/motion";
+import { sectionWaitsForUpdate } from "../devices/viewWords";
+import { pluginHost, useContributions } from "../plugins/host";
+import { sectionsFor, useOfferedSections } from "../settings/SettingsScreen";
 import { settingSearchRows } from "../settings/searchTargets";
 import { commandRows, stepSelection } from "./commandRows";
 import { useProjectFocus } from "./projectFocus";
@@ -75,6 +78,10 @@ function SearchPanel({
   const watched = usePresence((s) => s.watched);
   const desktop = thisDesktop();
   const update = useUpdateState();
+  const sections = sectionsFor(
+    useOfferedSections(useContributions(pluginHost.settingsSections)),
+    shell.thisMac,
+  );
   const [availability, setAvailability] = useState({
     overlay: false,
     localSeat: false,
@@ -83,16 +90,7 @@ function SearchPanel({
     outsideData: false,
   });
   useEffect(() => {
-    if (!open) {
-      setAvailability({
-        overlay: false,
-        localSeat: false,
-        contribution: false,
-        inbox: false,
-        outsideData: false,
-      });
-      return;
-    }
+    if (!open) return;
     let live = true;
     void window.infinitary.cardOverlay
       .settings()
@@ -176,7 +174,10 @@ function SearchPanel({
       channelChoice: Boolean(update.status?.channelChoice),
       homeResets: shell.thisMac?.role === "view" && Boolean(shell.thisMac.homeResets),
       homeUpdates: shell.thisMac?.role === "view" && Boolean(shell.thisMac.homeUpdates),
-      needsUpdateThere: shell.thisMac?.role === "view" && shell.thisMac.needsUpdateThere === true,
+      shownSections: sections.map((section) => section.id),
+      renderedSections: sections
+        .filter((section) => !sectionWaitsForUpdate(shell.thisMac, section))
+        .map((section) => section.id),
     }),
   ];
   const at = rows.length === 0 ? -1 : Math.min(selected, rows.length - 1);

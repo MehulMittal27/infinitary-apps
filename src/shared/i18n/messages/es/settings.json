@@ -736,7 +736,7 @@
   "settingsGeneralYourPanels": "Tus paneles",
   "settingsGeneralYourPanelsOn": "Los paneles que tu primer oficial creó para ti y los que agregaste. Desactivado los quita todos hasta que vuelvas a activarlos.",
   "settingsGeneralYourPanelsSafeMode": "Se desactivaron porque la app se cerró dos veces justo después de iniciarse. Vuelve a activarlos cuando quieras.",
-  "settingsHomeUpdateSearchLabel": "Actualizar el equipo del primer oficial",
+  "settingsHomeUpdateSearchLabel": "Actualizar la computadora del primer oficial",
   "settingsInboxDeleteSearchLabel": "Eliminar notas del buzón de Infinitary",
   "settingsIntegrationsActionCount": {
     "plural": "count",

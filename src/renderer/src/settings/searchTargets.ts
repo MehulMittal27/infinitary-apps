@@ -18,7 +18,8 @@ export type SettingSearchContext = {
   channelChoice: boolean;
   homeResets: boolean;
   homeUpdates: boolean;
-  needsUpdateThere: boolean;
+  shownSections: readonly string[];
+  renderedSections: readonly string[];
   inbox: boolean;
   outsideData: boolean;
 };
@@ -322,19 +323,14 @@ export const SETTING_SEARCH_TARGETS: readonly SettingSearchTarget[] = [
     section: "runbooks",
     label: m.settingsRunbooksFolder,
     sectionLabel: m.panelSettingsRunbooks,
-    offered: (c) => !c.remote,
   },
 ];
 
 export function settingSearchRows(query: string, context: SettingSearchContext) {
   if (!query.trim()) return [];
   return SETTING_SEARCH_TARGETS.flatMap((target) => {
-    if (
-      context.needsUpdateThere &&
-      target.section !== "appearance" &&
-      target.section !== "keyboard" &&
-      target.id !== "home-update"
-    )
+    if (!context.shownSections.includes(target.section)) return [];
+    if (!context.renderedSections.includes(target.section) && target.id !== "home-update")
       return [];
     if (target.offered && !target.offered(context)) return [];
     const label = target.label();

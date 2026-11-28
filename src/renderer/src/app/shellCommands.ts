@@ -495,27 +495,17 @@ function openSettingsAt(
 }
 
 let cancelSettingFocus: (() => void) | undefined;
-let skipSettingsLanding = false;
-
-export function takeSettingLanding(): boolean {
-  const skip = skipSettingsLanding;
-  skipSettingsLanding = false;
-  return skip;
-}
 
 export function openSettingRow(section: string, id: string): void {
   cancelSettingFocus?.();
-  skipSettingsLanding = useShellStore.getState().view !== "settings";
   const press = pressesSoFar();
   const selector = `[data-settings-section="${CSS.escape(section)}"] [data-setting="${CSS.escape(id)}"]`;
   let frame: number | undefined;
-  let focused = false;
   const observer = new MutationObserver(tryFocus);
   const unsubscribe = useShellStore.subscribe((state) => {
     if (state.view !== "settings") cancel();
   });
   function cancel() {
-    if (!focused) skipSettingsLanding = false;
     observer.disconnect();
     if (frame !== undefined) cancelAnimationFrame(frame);
     unsubscribe();
@@ -531,7 +521,6 @@ export function openSettingRow(section: string, id: string): void {
       if (pressesSoFar() !== press) return cancel();
       const row = document.querySelector<HTMLElement>(selector);
       if (!row) return;
-      focused = true;
       cancel();
       row.scrollIntoView({ block: "nearest" });
       focusWithRing(row, { preventScroll: true });
@@ -539,7 +528,13 @@ export function openSettingRow(section: string, id: string): void {
   }
   cancelSettingFocus = cancel;
   observer.observe(document.body, { childList: true, subtree: true });
-  useShellStore.setState({ view: "settings", settingsSection: section });
+  useShellStore.setState({
+    view: "settings",
+    settingsSection: section,
+    ...(section === "projects" && id === "projects-folder"
+      ? { settingsItem: { section, item: "" } }
+      : {}),
+  });
   queueMicrotask(() => {
     if (cancelSettingFocus !== cancel) return;
     window.addEventListener("pointerdown", cancel, true);
