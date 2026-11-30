@@ -1,5 +1,5 @@
 ---
-source: 687152f8b55d6613
+source: 178b915998d87e85
 title: iPhone e iPad
 description: Peça um convite privado do TestFlight para o Infinitary no iPhone e no iPad e depois conecte-se ao seu computador para ler cartões e enviar mensagens.
 ---
@@ -30,6 +30,14 @@ Se a câmera não tiver permissão, cole o link no lugar.
 
 Seu celular e seu computador precisam estar na mesma rede: o mesmo Wi-Fi, ou a mesma rede privada quando você está fora.
 Conecte-se só ao seu próprio computador.
+
+## Conhecer um exemplo {#look-around-a-sample}
+
+Se você ainda não tem um computador para se conectar, toque em **Conhecer um exemplo** abaixo das três formas de entrar.
+Ele abre um computador inventado com alguns cartões, tarefas e Atividade, para você responder a um cartão e enviar uma mensagem.
+Tudo fica no seu celular, e uma mensagem recebe uma resposta dizendo isso.
+Para voltar, toque em **Sair do exemplo** abaixo da barra superior, ou em Ajustes → **Seu computador**.
+A primeira tela também tem o link **Baixe o Infinitary para o seu computador**, porque o app funciona com o Infinitary no seu computador.
 
 ## Mais de um computador {#more-than-one-computer}
 
@@ -82,6 +90,36 @@ Ela também volta quando a janela fica larga o suficiente.
 A caixa de mensagem fica no pé de **Início**.
 Digite, ou use o ditado do próprio teclado, e anexe fotos da sua biblioteca.
 Suas últimas mensagens e as respostas do seu imediato aparecem acima da caixa.
+
+## Infinitary na sua tela de início {#infinitary-on-your-home-screen}
+
+Adicione o widget do Infinitary para ver o que aguarda você sem abrir o app.
+Toque e segure um espaço vazio da tela de início, toque em **Editar** e depois em **Adicionar widget**, e escolha **Infinitary** no tamanho pequeno, médio ou grande.
+
+- O widget conta as tarefas que aguardam você e as tarefas em andamento no computador que seu celular mostra, em todos os projetos dele, e nomeia os cartões em espera mais recentes e as tarefas em andamento.
+- Toque em um cartão para abri-lo em **Início**, ou em uma tarefa em andamento para abrir o registro dela em **Tarefas**.
+  O widget pequeno abre o primeiro cartão.
+- O widget grande tem a caixa de mensagem: toque nela para abrir **Início** pronto para digitar.
+- Sem nenhum cartão aguardando, o widget mostra seu imediato.
+
+O widget mostra o que o Infinitary viu por último, com o horário em que viu, no tema próprio do seu celular.
+Ele se atualiza enquanto o Infinitary está aberto no seu celular; enquanto o Infinitary está fechado, ele se atualiza sempre que o seu computador envia a notificação de um cartão ou remove uma.
+Os nomes de cartões e tarefas aparecem enquanto seu celular está desbloqueado.
+Quando você sai do computador mostrado ou o esquece, o widget se esvazia e pede que você abra o Infinitary.
+
+## Atalhos e Siri {#shortcuts-and-siri}
+
+O Infinitary adiciona três ações ao app Atalhos, que você também pode executar pela Siri ou pelo Spotlight.
+
+- **Escrever ao seu imediato** envia uma mensagem ao imediato do computador que seu celular mostra, sem abrir o Infinitary.
+  Ela só diz que enviou quando seu computador já tem a mensagem; se seu computador continuar fora de alcance por 15 segundos, ela diz que nada foi enviado e não tenta de novo.
+- **Ver o que está aguardando** diz quantas tarefas aguardam você e quantas estão em andamento, nomeia os cartões em espera e mostra o widget médio.
+  Se seu computador estiver fora de alcance, ela responde com o que o Infinitary viu por último, e quando.
+  Em um atalho, ela passa as contagens e os cartões em espera para a próxima ação.
+- **Abrir um cartão aguardando** abre o Infinitary no primeiro cartão em espera, ou em um que você escolher.
+
+Quando seu celular está bloqueado, cada ação pede primeiro o Face ID ou seu código.
+Nenhuma ação responde a um cartão ou muda seu trabalho.
 
 ## Ajustes no celular {#settings-on-the-phone}
 

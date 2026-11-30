@@ -1,5 +1,5 @@
 ---
-source: e79c070e2d1e1999
+source: a80c41331de10143
 title: Cartes et décisions
 description: Comment votre second et votre équipage vous apportent réponses et décisions sous forme de cartes, et comment y répondre.
 ---
@@ -148,6 +148,11 @@ Chacun est faible, moyen ou élevé, et la forme s’étire vers les plus élev�
 Laissez le pointeur sur un point pour lire la raison de l’équipier.
 Il n’y a pas de note globale.
 
+**Fichiers à enregistrer.**
+Un changement peut apporter des fichiers à conserver, comme un document qu’il modifie ou une image créée à partir de lui.
+Chacun a une ligne avec **Enregistrer**, et rien n’arrive sur votre ordinateur avant que vous appuyiez dessus.
+Un fichier de la modification vient de la version proposée, et la ligne indique quand un fichier a été créé à partir d’une version précédente.
+
 **Les boutons.**
 **Fusionner la demande de tirage** la fusionne, **Revoir minutieusement** demande d’abord une revue indépendante, et **Abandonner** écarte le travail.
 Voir [Votre première tâche](/fr/your-first-task/) pour ce que fait chaque bouton pendant que les vérifications tournent ou après leur échec.
@@ -158,6 +163,7 @@ Parfois, un changement demande après sa fusion quelque chose que vous seul pouv
 La carte de fusion le liste alors en haut, sous « Après la fusion, vous devez… », avec ce qui se passe si vous attendez.
 Un plan peut aussi demander une telle étape, comme un achat ou une demande en votre nom.
 Sa carte la liste en haut, sous « Étapes que vous seul pouvez faire », et une fois le plan approuvé, les parties qui en ont besoin l’attendent.
+En dessous, un plan en plusieurs parties affiche « Quand chaque partie et chaque étape démarre » : quand chaque partie démarre, par exemple quand vous approuvez le plan ou quand une partie précédente est fusionnée, et quand la carte de chaque étape vous sollicite.
 La carte d’une étape n’arrive qu’une fois que l’équipage a fini le travail dont elle a besoin.
 
 Après la fusion du changement ou l’approbation du plan, chacune de ces actions revient sous forme de carte à part.

@@ -89,6 +89,12 @@ export const PHONE_PARTS = [
   { name: "project-filter", test: "testProjectFilter", photos: false, keys: true, devices: ["ipad"], why: "on its side the iPad keeps the release note's hero pair, Tasks narrowed under the focus row beside the wide layout's sidebar" },
   // INF-2820 piece 3: the phone's project focus holds other projects' cards off Home until All projects or a notice's tap.
   { name: "project-filter-cards", test: "testProjectFilterCards", photos: false },
+  // INF-7344: started work only someone outside can move, and the captain's own put-off, list last in Working under sub-lines.
+  { name: "tasks-rest", test: "testTasksRestAtWorkingsEnd", photos: false, devices: ["ipad"], why: "the iPad's wider Tasks list lays out each sub-line and its rows at its own width" },
+  // INF-7472: the first mate stays where the captain dragged the crew scene as each card closes.
+  { name: "scene-drift", test: "testFirstMateStaysWhereDraggedAfterCards", photos: false },
+  // INF-7399: "N new" shows each new card once and stops, and a sighting the computer refused goes again once back in reach.
+  { name: "cards-new", test: "testNewCardsWalk", photos: false, devices: ["duo"], hinge: "open", why: "the report came from an iPhone Duo, and open like a book it draws the pager and its N new in the foot across both screens" },
   // INF-6388: a card from an unsafe data reader says a link or request on it may come from a stranger.
   { name: "cards-reader", test: "testReaderCardUnsafeLine", photos: false },
   // INF-3124: a thread read from its start keeps its place as new lines arrive.
@@ -121,6 +127,8 @@ export const PHONE_PARTS = [
   // INF-3675 piece 4: the phone in each catalog language, Arabic right to left, Apple's pseudo-languages on Settings →
   // Appearance and its Language row opening iOS Settings by keys.
   { name: "languages", test: "testLanguages", photos: false },
+  // The first screen's sample: made-up cards, tasks and Activity on the app's own views, with no computer joined.
+  { name: "sample", test: "testSample", photos: false, devices: ["ipad"], why: "the sample's line under the bar and its Settings show in the iPad's layout too" },
   // INF-3830 pieces 2 and 3: the computer's panels on the Panels tab, from a fixture panel on the test home's real core,
   // with a panel's title-row buttons, its cards on Home and its taps that open a task (one part since INF-4241).
   { name: "panels", test: "testPanelsTab", photos: false, devices: ["ipad"], why: "turned, Panels is the wide layout sidebar's third choice beside the stage" },

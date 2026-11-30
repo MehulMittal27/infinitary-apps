@@ -84,6 +84,7 @@ import { CLOSE_EVENT_KIND } from "./taskCloses";
 import { TaskDeliveries } from "./taskDeliveries";
 import { recordReference, updateTaskFields } from "./taskFieldEdits";
 import { TaskGraph, TaskGraphRefusal } from "./taskGraph";
+import { RUN_NOTE_KEY } from "./taskOrigin";
 import { TaskPlacement } from "./taskPlacement";
 import { TaskStarts } from "./taskStarts";
 import {
@@ -181,9 +182,15 @@ export type UpdateTaskPatch = {
   /**
    * When a side-effect task that has not started may act
    * (`shape.side_effect_moment`, docs/task-graph.md, "A side-effect task"):
-   * at the first release of the work its waits merged, or at their merge.
+   * at the first release of the work its waits merged, once a tag holds
+   * it, or at their merge.
    */
-  moment?: "release" | "merge";
+  moment?: "release" | "tag" | "merge";
+  /**
+   * A tag-moment task's tag name expression (`shape.side_effect_tag`);
+   * empty clears it.
+   */
+  momentTag?: string;
   /**
    * Whether open work that has not started is the first mate's own, not the
    * captain's ask (`shape.internal_step`, INF-1467): set when it starts a
@@ -684,6 +691,11 @@ export class TaskService {
   /** A project's tasks linked to an outside issue, oldest first, read without the rest. */
   listIssueLinked(repoId: string): TaskRecord[] {
     return this.writer.store.listIssueLinked(repoId);
+  }
+
+  /** Closed plans whose declared chain was never filed nor reminded of. */
+  listUnfiledPlans(): TaskRecord[] {
+    return this.writer.store.listUnfiledPlans();
   }
 
   /** The rows holding a requirement from this source task or for one of these shared actions. */
@@ -1355,6 +1367,20 @@ export class TaskService {
         if (existing) return { record: existing, duplicate: true };
       }
       const origin = this.writer.mustGet(input.originId);
+      // A follow-up a crewmate of an automation's work files carries that
+      // automation forward, and is the crew's own (INF-7712 part 1); the
+      // captain's own filing, such as a Build row they chose, stays theirs
+      // and keeps only the run it came from.
+      const lead = actor === "captain" ? undefined : this.capture.automationLead(origin.id);
+      const run = lead ? undefined : this.capture.automationRun(origin.id);
+      const marked = lead !== undefined && input.shape?.internal_step === undefined;
+      const shape = marked
+        ? {
+            // The shape a follow-up filed without one is sorted from when it starts.
+            ...(input.shape ?? { kind: "unclear" as const, kind_source: "none" as const }),
+            internal_step: true,
+          }
+        : input.shape;
       const record = this.create({
         id: input.id,
         kind: "work",
@@ -1368,9 +1394,10 @@ export class TaskService {
         startPolicy: "on-request",
         actor,
         createdAt: at,
-        ...(input.shape ? { shape: input.shape } : {}),
+        ...(shape ? { shape } : {}),
       });
       if (testPath) this.writer.patch(record.id, { testPath });
+      if (lead) this.capture.saveOrigin(record.id, lead, marked);
       this.graph.insertLink(record.id, origin.id, "discovered-from", actor, at);
       this.writer.addEvent({
         taskId: record.id,
@@ -1378,7 +1405,12 @@ export class TaskService {
         actor,
         kind: "note",
         text: `filed while working on "${origin.title}" (${keyOrId(origin)}): ${input.why}`,
-        data: { why: input.why, originId: origin.id, news: true },
+        data: {
+          why: input.why,
+          originId: origin.id,
+          news: true,
+          ...(run ? { [RUN_NOTE_KEY]: run } : {}),
+        },
         ref: origin.id,
         feed: false,
       });

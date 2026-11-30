@@ -6870,6 +6870,33 @@ ${events}` : prompt;
     }
     return `Your first mate acts only on events that meet this. While the event screen is on in Settings, an event that plainly does not meet this skips your first mate and is still listed in this automation's history.`;
   }
+  function devicesAwayRestarting() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `قيد إعادة التشغيل`;
+      case "de":
+        return `wird neu gestartet`;
+      case "es":
+        return `reiniciándose`;
+      case "fr":
+        return `en cours de redémarrage`;
+      case "ja":
+        return `再起動中`;
+      case "ko":
+        return `다시 시작하는 중`;
+      case "pt-BR":
+        return `reiniciando`;
+      case "zh-Hans":
+        return `正在重启`;
+      case "zh-Hant":
+        return `正在重新啟動`;
+      case "en-XA":
+        return `[ŕéšţáŕţîñĝ ~~~~]`;
+      case "ar-XB":
+        return `‮restarting‬`;
+    }
+    return `restarting`;
+  }
   function devicesAwayUpdating() {
     switch (currentLanguage()) {
       case "ar":
@@ -14615,7 +14642,15 @@ ${events}` : prompt;
       members: array(object({ taskId: string(), head: string() }))
     }).optional()
   });
-  const batchMemberSchema = batchChangeSchema.extend({ commit: string() });
+  const creditPersonSchema = object({ name: string(), email: string() });
+  const batchCreditSchema = object({
+    author: creditPersonSchema,
+    coAuthors: array(creditPersonSchema)
+  });
+  const batchMemberSchema = batchChangeSchema.extend({
+    commit: string(),
+    credit: batchCreditSchema.optional()
+  });
   const batchHoldSchema = object({
     at: number(),
     /** The batch's version the hold is about. */
@@ -14735,7 +14770,13 @@ ${events}` : prompt;
     /** The batch's pull request. */
     number: number().int().positive(),
     url: string().nullable().optional(),
-    at: number()
+    at: number(),
+    /**
+     * The credited people the commit that landed no longer names, as its
+     * author or in a `Co-authored-by` line, such as after a host's squash wrote
+     * its own words; absent when every one is there or it could not be read.
+     */
+    creditMissing: array(creditPersonSchema).optional()
   });
   const batchSendBackSchema = object({
     taskId: string(),
@@ -14774,7 +14815,14 @@ ${events}` : prompt;
      * merge commits: no batch carries it, so it has no batch check, and its
      * kept approval merges it alone (docs/forge.md, "An outside pull request in a batch").
      */
-    alone: literal(true).optional()
+    alone: literal(true).optional(),
+    /**
+     * The left-out change's own pull request and, for an outside one, its
+     * source repository (`BatchChange.number`, `BatchChange.fork`): an ended
+     * approval takes the record away only when it names the same pull request.
+     */
+    number: number().int().positive().optional(),
+    fork: string().optional()
   });
   const mergeWaysSchema = object({
     squash: boolean(),
@@ -14794,13 +14842,37 @@ ${events}` : prompt;
   });
   const batchRebuildSchema = object({
     taskId: string(),
-    /** The change's version that clashed with the batch. */
+    /** The change's version that clashed. */
     head: string(),
-    /** The open batch's version it was told to rebuild on, and that batch's branch. */
+    /**
+     * The version it was told to rebuild on, and where to fetch it: the open
+     * batch's version and branch, or as `practice` says.
+     */
     on: string(),
     branch: string(),
     members: array(object({ taskId: string(), head: string() })),
     at: number(),
+    /**
+     * Told while the change waited in line, on a practice version of the next
+     * batch (docs/forge.md, "A change rebuilt while it waits"): `on` is the
+     * practice version just ahead of it, published at the ref `branch`, which
+     * is no branch of the project (`BatchRecord.practiced`), and `members`
+     * the changes it carries, the open batch's first. With no members, it was
+     * told to bring the change up to date with the default branch at `on`.
+     */
+    practice: literal(true).optional(),
+    /**
+     * Each version the crewmate was told before `on` for this task, with the
+     * changes it carried, oldest first: a version the crewmate rebuilt on one
+     * of them before the newer tell reached it still goes behind those changes.
+     * Kept until the task closes.
+     */
+    earlier: array(
+      object({
+        on: string(),
+        members: array(object({ taskId: string(), head: string() }))
+      })
+    ).optional(),
     /**
      * That batch merged carrying each of `members` at its version: the rebuild
      * stands, so the clashing version stays out of later batches and its merge
@@ -14857,7 +14929,13 @@ ${events}` : prompt;
      * repair declared on that version goes in line as built on them. Kept
      * until the task closes.
      */
-    rebuilds: array(batchRebuildSchema).optional()
+    rebuilds: array(batchRebuildSchema).optional(),
+    /**
+     * The refs, outside the project's branches, where the app published a
+     * practice version for a crewmate to rebuild on, until it deletes each
+     * once no told rebuild names it.
+     */
+    practiced: array(string()).optional()
   });
   discriminatedUnion("action", [
     object({ action: literal("try-again"), head: string().min(1) }),
@@ -14959,7 +15037,17 @@ ${events}` : prompt;
           batchTaskSchema.extend({
             reason: string(),
             /** The change ahead it clashes with, by key. */
-            aheadKey: string().nullable()
+            aheadKey: string().nullable(),
+            /** The open review, or repair assessment, of its task; null with none. */
+            review: batchTaskSchema.nullable(),
+            /**
+             * The captain's approval of its task stands at a version newer than
+             * the one left out, and its newest run waits on that version's
+             * checks: it goes in line again once they pass.
+             */
+            rejoins: boolean(),
+            /** An outside pull request that its kept approval merges alone (`BatchLeftOut.alone`). */
+            alone: boolean()
           })
         ),
         finished: array(
@@ -15163,9 +15251,15 @@ ${events}` : prompt;
      * to whichever run is there; the line says so.
      */
     retries: literal(true).optional(),
+    /**
+     * Why a start this window asked of macOS ran nothing: launchd's own reason from its log, a log
+     * this account cannot read, or `never-ran`, where launchd took the job, was asked to start it
+     * directly too and never ran it, which writes no reason (`kickRunAgent`).
+     */
     macStartDiagnostic: discriminatedUnion("kind", [
       strictObject({ kind: literal("reason"), text: string() }),
-      strictObject({ kind: literal("unreadable") })
+      strictObject({ kind: literal("unreadable") }),
+      strictObject({ kind: literal("never-ran") })
     ]).optional()
   });
   const updateChannelSchema = _enum(["stable", "alpha"]);
@@ -15379,7 +15473,8 @@ ${events}` : prompt;
     "reconnecting",
     "out-of-reach"
   ]);
-  function awayWord(connecting, updating) {
+  function awayWord(connecting, updating, restarting) {
+    if (updating && restarting) return devicesAwayRestarting();
     if (updating) return devicesAwayUpdating();
     return connecting ? "connecting" : "out of reach";
   }
@@ -15465,6 +15560,14 @@ ${events}` : prompt;
      * list without it.
      */
     updating: literal(true).optional(),
+    /**
+     * The update the home follows (`updating`) is a restart (docs/devices.md,
+     * "Restarting"): every place that names it says restarting, except the
+     * center crew animation, which says updating. A view that does not list
+     * `computer-restarting` is sent the list without it, and reads this
+     * computer updating.
+     */
+    restarting: literal(true).optional(),
     /**
      * Out of reach, and this Mac's address changed since it was last in
      * reach: it still looks for this Mac where it found it then, until it
@@ -17086,6 +17189,8 @@ ${events}` : prompt;
     reach: computerReachSchema,
     /** It is being updated (`DeviceView.updating`): its words say updating rather than out of reach. */
     updating: literal(true).optional(),
+    /** That update is a restart (`DeviceView.restarting`): its words say restarting. */
+    restarting: literal(true).optional(),
     /** What it last said, or null before it said anything since this home started. */
     signIns: computerSignInsSchema.nullable(),
     /** When it last said it, in ms since the epoch. */
@@ -17291,6 +17396,8 @@ ${events}` : prompt;
         reach: computerReachSchema.optional(),
         /** It was being updated when it was compared (`DeviceView.updating`); absent otherwise. */
         updating: literal(true).optional(),
+        /** That update was a restart (`DeviceView.restarting`); absent otherwise. */
+        restarting: literal(true).optional(),
         missingTools: array(string().max(80)).max(RESOLVED_TOOL_LIMIT),
         /** What its fresh reading said it runs; absent when unread and on a historical row. */
         system: deviceSystemSchema.optional(),
@@ -17316,6 +17423,11 @@ ${events}` : prompt;
   object({
     kind: placementWaitKindSchema,
     words: string(),
+    /**
+     * The words as a fact, worded where they are shown; `words` is its English
+     * (docs/i18n.md, "Saved facts"). Only the premium-model wait carries one yet.
+     */
+    said: saidPartSchema.optional(),
     /** When this kind of placement wait began; unchanged by fresh resource readings. */
     since: number().optional()
   });
@@ -17667,6 +17779,32 @@ ${events}` : prompt;
     object({ kind: literal("shortcut"), name: string().max(120) }),
     object({ kind: literal("unreadable"), name: string().max(120) })
   ]);
+  const sentPictureOwnerSchema = discriminatedUnion("kind", [
+    strictObject({ kind: literal("ask"), id: string().min(1).max(64) }),
+    strictObject({ kind: literal("card-message"), id: number().int().positive() }),
+    strictObject({ kind: literal("choice"), id: number().int().positive() }),
+    strictObject({ kind: literal("steer"), id: number().int().positive() })
+  ]);
+  const sentPictureSchema = object({
+    id: string(),
+    name: string(),
+    mimeType: _enum(IMAGE_TYPES),
+    bytes: number().int().nonnegative()
+  });
+  object({
+    owner: sentPictureOwnerSchema,
+    pictures: array(sentPictureSchema).min(1)
+  });
+  discriminatedUnion("state", [
+    object({
+      state: literal("ready"),
+      mimeType: _enum(IMAGE_TYPES),
+      /** The picture's bytes, base64. */
+      data: string()
+    }),
+    object({ state: literal("gone") }),
+    object({ state: literal("changed") })
+  ]);
   const remoteLoginAddressSchema = string().trim().min(1).max(255).regex(
     /^(?:(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}@)?[A-Za-z0-9_[][A-Za-z0-9_.:%[\]-]{0,190}|ssh:\/\/(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}@)?(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,190}|\[[A-Za-z0-9:.%]{2,64}\]):[1-9][0-9]{0,4})$/
   );
@@ -17743,6 +17881,8 @@ ${events}` : prompt;
       }).optional()
     }),
     strictObject({ firstmate: literal("updated"), background: backgroundStateSchema }),
+    /** Its background's run stopped and started again, with nothing changed (`work restart`). */
+    strictObject({ firstmate: literal("restarted") }),
     strictObject({
       firstmate: literal("removed"),
       kept: array(string().max(4096)).max(64),
@@ -17815,6 +17955,8 @@ ${events}` : prompt;
     class: _enum(CUT_OFF_CLASSES),
     provider: string(),
     resetsAt: number().optional(),
+    /** The model held for usage credits while the plan has room (`docs/quota.md`, "A hold on one model"). */
+    model: string().min(1).optional(),
     /**
      * Where the account is, for a task on a computer that runs work, which
      * runs on that computer's own sign-in ("on Mac mini", "as Builder");
@@ -17847,8 +17989,22 @@ ${events}` : prompt;
     atProvider: _enum(["retrying", "stuck"]).optional(),
     /** Pending batch status on the offered version; older views keep their checks look. */
     batch: _enum(["waiting", "in-batch", "paused"]).optional(),
-    /** The watched contribution is open with its upstream maintainers. */
-    maintainers: boolean().optional()
+    /**
+     * The watched contribution is open with its upstream maintainers: `active`
+     * while a check still runs on its version, `idle` once only they can move it.
+     */
+    maintainers: boolean().optional(),
+    /**
+     * What a card of it the captain put off waits for, when nothing nearer
+     * moves it (`PutOffUntil`'s kind): `date`, `event` or the captain's `word`.
+     * A put-off until another task's close reads as that task's wait instead.
+     */
+    putOff: _enum(["date", "event", "word"]).optional(),
+    /**
+     * Who outside the captain and crew holds its next move, in their own words:
+     * an event put-off's integration, or the owner its crewmate declared outside.
+     */
+    outside: string().optional()
   });
   const usageCostSourceSchema = _enum(["listed-prices", "claude", "reported"]);
   const usageCountsSchema = object({
@@ -17878,7 +18034,9 @@ ${events}` : prompt;
   });
   const cutOffSchema = object({
     class: _enum(CUT_OFF_CLASSES),
-    resetsAt: number().optional()
+    resetsAt: number().optional(),
+    /** The model a refusal for usage credits held, where the plan's allowance did not (`docs/quota.md`, "A hold on one model"). */
+    model: string().min(1).optional()
   });
   const taskStatusSchema = _enum(["completed", "cancelled", "failed"]);
   const feedRunSchema = object({ id: string(), withdrawn: boolean().optional() });
@@ -18340,6 +18498,12 @@ ${events}` : prompt;
       reviewOf: string().nullable().optional(),
       /** Actual task placement, not the project's current Runs on. */
       executionDeviceId: string().nullable().optional(),
+      /**
+       * A work task's project, so the crew stage grouped by project seats a
+       * starting crewmate before the board, pushed later, names it. Absent from
+       * an older core, and on a non-work row.
+       */
+      projectId: string().optional(),
       closedReason: _enum([
         "landed",
         "merged",
@@ -18735,6 +18899,9 @@ ${events}` : prompt;
       ...unmeasurableWindowIds.length > 0 ? { unmeasurableWindowIds } : {}
     };
   }
+  function boundsNothing(windowId) {
+    return windowId.includes("overage") || windowId.includes("extra_usage");
+  }
   function classifyProviderWindows(quotaId, windows) {
     const bounding = [];
     const scoped = /* @__PURE__ */ new Map();
@@ -18746,7 +18913,7 @@ ${events}` : prompt;
     };
     for (const window of windows) {
       const id = window.id;
-      if (id.includes("overage") || id.includes("extra_usage") || id === "overage") {
+      if (boundsNothing(id)) {
         excluded.push(window);
         continue;
       }
@@ -19083,7 +19250,7 @@ ${events}` : prompt;
   };
   function awayNote(device) {
     if (device.reach === "in-reach" && !device.updating) return null;
-    const away = awayWord(device.reach === "connecting", device.updating);
+    const away = awayWord(device.reach === "connecting", device.updating, device.restarting);
     if (!device.asOf) return away;
     const time2 = formatTime(device.asOf, { hour: "2-digit", minute: "2-digit" });
     return `${away} · ${settingsDevicesSignInsAsOf({ time: time2 })}`;

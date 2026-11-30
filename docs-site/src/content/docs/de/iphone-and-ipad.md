@@ -1,5 +1,5 @@
 ---
-source: 687152f8b55d6613
+source: 178b915998d87e85
 title: iPhone und iPad
 description: Fordere eine private TestFlight-Einladung für Infinitary auf iPhone und iPad an und verbinde dich dann mit deinem Computer, um Karten zu lesen und Nachrichten zu senden.
 ---
@@ -30,6 +30,14 @@ Wenn die Kamera nicht erlaubt ist, füg stattdessen den Link ein.
 
 Dein Telefon und dein Computer müssen im selben Netzwerk sein: im selben WLAN oder, wenn du unterwegs bist, im selben privaten Netzwerk.
 Verbinde dich nur mit deinem eigenen Computer.
+
+## Ein Beispiel ansehen {#look-around-a-sample}
+
+Wenn du noch keinen Computer zum Verbinden hast, tipp unter den drei Wegen auf **Ein Beispiel ansehen**.
+Es öffnet einen erfundenen Computer mit ein paar Karten, Aufgaben und Aktivität, damit du eine Karte beantworten und eine Nachricht senden kannst.
+Alles bleibt auf deinem Telefon, und eine Nachricht bekommt eine Antwort, die das sagt.
+Zurück geht es mit **Beispiel verlassen** unter der oberen Leiste oder unter Einstellungen → **Dein Computer**.
+Der erste Bildschirm verlinkt außerdem **Infinitary für deinen Computer laden**, denn die App arbeitet mit Infinitary auf deinem Computer.
 
 ## Mehr als ein Computer {#more-than-one-computer}
 
@@ -82,6 +90,36 @@ Sie kehrt auch zurück, wenn das Fenster breit genug wird.
 Das Nachrichtenfeld sitzt am Fuß von **Übersicht**.
 Tipp, oder nutz das Diktieren deiner Tastatur, und hänge Fotos aus deiner Mediathek an.
 Deine letzten Nachrichten und die Antworten deines ersten Offiziers erscheinen über dem Feld.
+
+## Infinitary auf deinem Home-Bildschirm {#infinitary-on-your-home-screen}
+
+Füge das Widget von Infinitary hinzu, um zu sehen, was auf dich wartet, ohne die App zu öffnen.
+Halte eine freie Stelle auf deinem Home-Bildschirm gedrückt, tippe auf **Bearbeiten** und dann auf **Widget hinzufügen**, und wähle **Infinitary** in der kleinen, mittleren oder großen Größe.
+
+- Das Widget zählt die Aufgaben, die auf dich warten, und die Aufgaben, die laufen, auf dem Computer, den dein Telefon zeigt, über alle seine Projekte, und nennt die neuesten wartenden Karten und laufenden Aufgaben.
+- Tippe auf eine Karte, um sie auf **Übersicht** zu öffnen, oder auf eine laufende Aufgabe, um ihren Verlauf in **Aufgaben** zu öffnen.
+  Das kleine Widget öffnet seine erste Karte.
+- Das große Widget hat das Nachrichtenfeld: Tippe darauf, um **Übersicht** bereit zum Schreiben zu öffnen.
+- Wartet keine Karte, zeigt das Widget deinen ersten Offizier.
+
+Das Widget zeigt, was Infinitary zuletzt gesehen hat, mit der Uhrzeit, im eigenen Design deines Telefons.
+Es wird aktualisiert, solange Infinitary auf deinem Telefon geöffnet ist; ist Infinitary geschlossen, wird es jedes Mal aktualisiert, wenn dein Computer die Mitteilung einer Karte sendet oder eine entfernt.
+Namen von Karten und Aufgaben erscheinen, solange dein Telefon entsperrt ist.
+Wenn du den gezeigten Computer verlässt oder vergisst, leert sich das Widget und bittet dich, Infinitary zu öffnen.
+
+## Kurzbefehle und Siri {#shortcuts-and-siri}
+
+Infinitary fügt der App Kurzbefehle drei Aktionen hinzu, die du auch über Siri oder Spotlight ausführen kannst.
+
+- **Deinem ersten Offizier schreiben** sendet eine Nachricht an den ersten Offizier auf dem Computer, den dein Telefon zeigt, ohne Infinitary zu öffnen.
+  Erst wenn dein Computer die Nachricht hat, meldet die Aktion, dass sie gesendet wurde; bleibt dein Computer 15 Sekunden außer Reichweite, meldet sie, dass nichts gesendet wurde, und versucht es nicht erneut.
+- **Nachsehen, was wartet** sagt, wie viele Aufgaben auf dich warten und wie viele laufen, nennt die wartenden Karten und zeigt das mittlere Widget.
+  Ist dein Computer außer Reichweite, antwortet die Aktion mit dem, was Infinitary zuletzt gesehen hat, und wann.
+  In einem Kurzbefehl gibt sie die Anzahlen und die wartenden Karten an die nächste Aktion weiter.
+- **Wartende Karte öffnen** öffnet Infinitary mit der ersten wartenden Karte oder einer, die du auswählst.
+
+Ist dein Telefon gesperrt, fragt jede Aktion zuerst nach Face ID oder deinem Code.
+Keine Aktion beantwortet eine Karte oder ändert deine Arbeit.
 
 ## Einstellungen auf dem Telefon {#settings-on-the-phone}
 

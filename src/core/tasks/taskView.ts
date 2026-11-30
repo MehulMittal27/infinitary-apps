@@ -6,7 +6,7 @@ import type { ProjectTagView } from "@shared/tags";
 import { cardMerges, taskMovesOf } from "@shared/taskMoves";
 import { BOARD_RECENT_MS, type ProjectView, type TaskPlace, type TaskView } from "@shared/tasks";
 import type { WorkPosture } from "@shared/workPosture";
-import { reviewCoversHead } from "../orchestrator/reviewCarry";
+import { reviewCoversHead, reviewSameFilesAt } from "../orchestrator/reviewCarry";
 import type { ProjectRecord } from "../storage/projectStore";
 import type { TaskLink } from "../storage/taskLinkStore";
 import type { PartCounts, TaskRecord } from "../storage/taskRecords";
@@ -222,9 +222,11 @@ export function viewOf(
 ): TaskView {
   const blockers = graph.blockersOf.get(record.id) ?? [];
   const unreleased = options.tasks.graph.awaitingRelease(record);
+  const untagged = options.tasks.graph.awaitingTag(record);
+  const unshipped = [...unreleased, ...untagged];
   const waiting = [
     ...blockers.filter((blocker) => !TaskService.blockerCleared(blocker)),
-    ...unreleased,
+    ...unshipped,
   ];
   const liveBlockers = blockers.filter(TaskService.blockerHoldsClose);
   const { repo, posture, place, startAttempt, computerMove } = facts;
@@ -271,7 +273,7 @@ export function viewOf(
   // A gate holds an active row as it holds an open one (TaskService.graph.flagsOf).
   const held = (open || record.status === "active") && record.gate !== null;
   const deadBlocker = open && waiting.some((blocker) => blocker.status === "dropped");
-  const awaitsGo = open && options.tasks.graph.nothingMerged(record) !== undefined;
+  const awaitsGo = open && options.tasks.graph.awaitsFirstmateGo(record);
   // The decision card the captain must answer: one raised on this task,
   // or the card its captain gate names - a decision row's own card, a
   // host card's operation row, or the card holding a crewmate's task.
@@ -297,8 +299,10 @@ export function viewOf(
   const delivery = deliveryViewOf(record.delivery);
   // Whether a pass covers the version on offer, so a screen that shows
   // "passed" can say when it covers only an earlier one (INF-3141).
-  if (delivery?.reviewVerdict === "pass" && delivery.reviewSha && delivery.headSha)
+  if (delivery?.reviewVerdict === "pass" && delivery.reviewSha && delivery.headSha) {
     delivery.reviewCovers = reviewCoversHead(delivery, delivery.headSha);
+    if (reviewSameFilesAt(delivery, delivery.headSha)) delivery.reviewSameFiles = true;
+  }
   return withMoves({
     id: record.id,
     key: record.key,
@@ -337,6 +341,7 @@ export function viewOf(
           graph.parts.get(record.id) ?? [],
           awaitsGo,
           unreleased,
+          untagged,
         ),
     flags: {
       blocked,

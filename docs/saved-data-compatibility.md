@@ -307,6 +307,16 @@ Answers saved before it read the same.
 An older build reads an answer set that has `written` as no answers at all, because its schema is strict: a past card shows no picks and a reply its whole saved text, and nothing is rewritten or misread as an option.
 The format revision therefore stays at 1.
 
+## Files on a merge card
+
+A saved change story may carry an optional `files` list (`docs/forge.md`, "Files on a merge card"): each file's id, name, size, SHA-256, kept copy, the computer holding it, its `project` path for a file in the change, and `from`, the version it was read or made from.
+A card file may carry an optional `origin`, `change`, `made` or `earlier`, which the merge card's rows read.
+The story is saved in the task's delivery JSON and the card's files in `cards.files_json`, so no migration adds them, and the copies are files in the task's `cards/` folder beside its pictures.
+Stories and cards saved before it read the same.
+An older build reads a card's files with `origin` as unreadable, because its schema is strict: the card shows without its file rows, and nothing is rewritten.
+An older build refuses to show or republish a saved story with `files` for the same reason, so a change prepared with files waits for a build that knows the field, or for a new story revision without them.
+The format revision therefore stays at 1.
+
 ## Brief receipts by reference
 
 A `briefed` receipt stores each long report its brief copied as a short stand-in, such as `[report event 9540 of task 68d38170, kept on the record by reference]`, with the reference in the event's `data.reports` (FI3-390).
@@ -519,6 +529,12 @@ The home's `systems.json` records optional automatic-startup capability beside s
 An older strict reader treats that metadata file as unreadable and preserves it without rewriting; the device list and joins remain in their existing files.
 No database migration or saved-data format boundary changes.
 
+## A Mac's latest background start
+
+The data folder's optional `mac-start.json` records the window's run agent's latest Mac start, a normal start at load included, with its own versioned schema (`readMacStart`, `src/core/helper/runAgent.ts`).
+Only a problem report reads it; a missing, unreadable or other-version record supplies no fact, and an older app never reads it.
+No database migration or saved-data format boundary changes.
+
 ## Keep cards maximized
 
 Keep cards maximized and whether cards are maximized now live in a settings row of their own, `card-maximize`, beside the `appearance` row (`SettingsStore.getAppearance` and `setAppearance`).
@@ -614,6 +630,14 @@ Every existing row and every message typed in the main input keeps both null; su
 An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
 Dropping the two columns and removing the migration's history row undoes it; an older build with the history row removed but the columns kept reads and writes the table as before, since it names its columns and never reads these two.
 
+## Pictures linked to a card line
+
+A migration adds nullable `card_messages.attachments_json`: the kept copies of the pictures a captain's line under a card sent (`docs/composer.md`, "Pictures you sent").
+It fills the column once for each line a message names by `captain_asks.typed_card_id` and `typed_line`, from that message's kept copies; a reply to a crewmate saved before has no record naming its copies and keeps its words line alone.
+A captain's `steered` task event may carry `pictures`, the same copies, in its existing JSON with no migration.
+An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
+Dropping the column and removing the migration's history row undoes it; an older build with the history row removed but the column kept reads and writes the table as before, since it names its columns, and ignores a steer event's `pictures`.
+
 ## A reader's web pages
 
 A task's delivery facts may carry a `WebReadAsk` among its `writeAsks`, with `kind: "web"`, and a `readerHolds` mark (`docs/agents-reach.md`, "Web pages"); both ride the existing JSON and add no migration.
@@ -640,6 +664,20 @@ An older build shows such an ask as an ordinary approval card, and its Only this
 A card action's `request_write` effect may carry `pick`, the one Google choice its button sends; it rides the card's existing JSON.
 A Google question card left open from a build before `pick` keeps its old Send to Google button, which carries no pick: its click is refused as picking none of Google's choices, nothing runs, and the asker can call again to raise the new card.
 An older build drops `pick` as an unknown field and reads the choice from the card's form, which the new card has none of, so its click is refused the same way and the call stays unrun.
+
+## Always allow here
+
+Always allow here's places live in their own file, `place-approvals.json`, beside `action-approvals.json` in the integrations folder (`docs/integrations.md`, "The rules"), so the older strict files keep their shape and no migration runs.
+An older build never reads that file: every call a place covers asks there again, and its Always allow keeps the whole action as it always did; back on this build, a place stands unless its rule, switch, connection or action changed meanwhile.
+An integration ask may carry an optional `always`, what its card's Always allow keeps, and a task's `integrationAllowances` and a place may carry `forge`, the place as typed facts for Settings' words; each rides the existing JSON.
+An ask kept before `always` keeps the whole action's Always allow its card showed; an older build ignores the field, so its card for a removal kept by this build offers Always allow for the whole action, as every card there does.
+
+## Asking ahead
+
+An integration ask a crewmate asked ahead of its call carries an optional `ahead`, its action's signature and the request it came in, and no signature at the top (`docs/integrations.md`, "Asking ahead"); a write ask's outcome may read `allowed`, a task yes kept with nothing run.
+Both ride the task's existing `writeAsks` JSON and add no migration, and an ask kept before them has neither.
+An older build ignores `ahead` and shows such an ask as an ordinary approval card; its click finds no signature, so it is refused as a changed action and the example input never runs.
+An ask with an `allowed` outcome was taken like any answered ask, so it carries `sentAt`, and an older build counts it as answered and never shows or sends it again.
 
 ## Task tags
 

@@ -1,5 +1,5 @@
 ---
-source: e79c070e2d1e1999
+source: a80c41331de10143
 title: Tarjetas y decisiones
 description: Cómo tu primer oficial y tu tripulación te traen respuestas y decisiones como tarjetas, y cómo responderlas.
 ---
@@ -148,6 +148,11 @@ Cada uno es bajo, medio o alto, y la forma crece hacia los más altos.
 Deja el puntero sobre un punto para leer el motivo del tripulante.
 No hay una puntuación global.
 
+**Archivos para guardar.**
+Un cambio puede traerte archivos para conservar, como un documento que edita o una imagen hecha a partir de él.
+Cada uno tiene una fila con **Guardar**, y nada llega a tu computadora hasta que lo pulsas.
+Un archivo del cambio sale de la versión que se ofrece, y la fila indica cuándo un archivo se hizo a partir de una versión anterior.
+
 **Los botones.**
 **Fusionar la solicitud de incorporación de cambios** la fusiona, **Revisar con cuidado** pide primero una revisión independiente, y **Descartar** abandona el trabajo.
 Consulta [Tu primera tarea](/es/your-first-task/) para saber qué hace cada botón mientras las comprobaciones están en curso o después de que fallan.
@@ -158,6 +163,7 @@ A veces un cambio necesita, después de fusionarse, algo que solo tú puedes hac
 La tarjeta de fusión lo enumera entonces en su parte superior, bajo «Después de fusionar, necesitas…», con lo que pasa si esperas.
 Un plan también puede necesitar un paso así, como una compra o una solicitud a tu nombre.
 Su tarjeta lo enumera en su parte superior, bajo «Pasos que solo tú puedes hacer», y cuando apruebas el plan, las partes que necesitan el paso lo esperan.
+Debajo, un plan dividido en partes muestra «Cuándo empieza cada parte y cada paso»: cuándo empieza cada parte, como cuando apruebas el plan o cuando se fusiona una parte anterior, y cuándo te pregunta la tarjeta de cada paso.
 La tarjeta de un paso llega solo cuando la tripulación termina el trabajo que el paso necesita.
 
 Después de fusionar el cambio o aprobar el plan, cada una de estas cosas vuelve como una tarjeta propia.

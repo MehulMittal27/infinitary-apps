@@ -32,6 +32,7 @@ import { WORK_SETUP_ONLY } from "@shared/workSetup";
 import { asAView, askedFromAView } from "./askedFromAView";
 import { automationNotesOf, automationRuleOf, automationRulesOf } from "./automationViews";
 import { batchesView } from "./batches/view";
+import { batchTaskSources } from "./batches/viewSources";
 import { type BrowserViewer, BrowserViews } from "./browser/browserViews";
 import { privateSiteChannels } from "./browser/privateSites";
 import { prepareComposerTurn } from "./composerTurn";
@@ -314,6 +315,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:conversation:take-back": ({ askId }) => services.firstmate.takeBack(askId),
     "inf:conversation:last-turn": () => services.tasks.capture.lastTurn(),
     "inf:conversation:thread": (request) => services.tasks.capture.conversation(request),
+    "inf:pictures:sent": (owner, number) => services.tasks.capture.sentPicture(owner, number),
     "inf:conversation:state": () => ({ busy: services.firstmate.isBusy() }),
     "inf:task:abort": async (taskId) => {
       await services.supervisor.sessions.abort(taskId);
@@ -420,10 +422,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         projectOf: (repoId) => services.repos.projectOf(repoId)?.id,
         place: (repo) => forgePlace(forgeOf(repo.origin)) ?? undefined,
         reading: (repoId) => services.batches.checksReading(repoId),
-        task: (taskId) => {
-          const task = services.tasks.get(taskId);
-          return task ? { key: task.key, title: task.title } : undefined;
-        },
+        ...batchTaskSources(services.tasks),
         now: Date.now(),
       }),
     "inf:repos:configure": async (repoId, changes) => {
@@ -489,6 +488,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:devices:fold": () => Promise.reject(new Error("Only a Mac's own window folds its entry.")),
     "inf:devices:keep": (deviceId) => services.computers.keep(deviceId),
     "inf:devices:update-later": (deviceId) => services.computers.updateLater(deviceId),
+    "inf:devices:restart": (deviceId) => services.computers.restart(deviceId),
     "inf:devices:carry-on": (from, to) => services.computers.carryOn(from, to),
     "inf:devices:push": phoneOnly("inf:devices:push"),
     // This Mac's own SSH connection to a computer it added by its address
@@ -1360,6 +1360,9 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:integrations:configure": (id, patch) => services.integrations.configure(id, patch),
     "inf:integrations:rule": (id, action, allowed) =>
       services.integrations.setRule(id, action, allowed),
+    "inf:integrations:places": () => services.integrations.places(),
+    "inf:integrations:forget-place": (id, action, scope) =>
+      services.integrations.forgetPlace(id, action, scope),
     "inf:integrations:remove": (id) => services.integrations.remove(id),
     "inf:integrations:check": (id) => services.integrations.check(id),
     "inf:integrations:secret": (id, slot, value) =>

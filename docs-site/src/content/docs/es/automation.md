@@ -1,5 +1,5 @@
 ---
-source: e0dc8618b3364025
+source: 5aea25836359b683
 title: Automatización
 description: Dale a tu primer oficial una indicación que se ejecuta según un horario o cuando pasa algo, y pausa, cambia o vuelve a leer cualquiera de ellas en Configuración.
 ---
@@ -47,6 +47,8 @@ No se envía nada.
 
 **El trabajo sale en una versión publicada** ocurre cuando tu tripulación registra por primera vez el trabajo de una tarea en una versión de tu proyecto, lo que hace cuando publica o comprueba una.
 Un proyecto que nunca registra versiones nunca lo tiene.
+
+**El trabajo llega a un tag** ocurre cuando uno de los tags de tu proyecto contiene todo el trabajo fusionado de las tareas que nombras, y dice qué tag es. Puedes dar un patrón de nombre de tag, como `^v[0-9]`, para que solo cuenten los tags cuyo nombre coincide. Infinitary mira cada 5 minutos, y un tag creado mientras la app estaba cerrada cuenta en la siguiente revisión.
 
 Una automatización diaria o semanal conserva la **Zona horaria** que elijas, así que se ejecuta a la misma hora dondequiera que esté tu computadora.
 
@@ -101,10 +103,22 @@ Cada ejecución muestra su situación:
 Una ejecución atendida muestra lo que encontró tu primer oficial, después de **Encontrado:**, y las tareas y tarjetas a las que **Dio lugar a**.
 El historial guarda las ejecuciones durante 30 días.
 
+## Lo que te traen sus tareas {#what-its-tasks-bring-you}
+
+Las tareas a las que da lugar una automatización informan a tu primer oficial, no a ti.
+Eso incluye las tareas que tu primer oficial inicia para una ejecución y las que registra después a partir de sus informes.
+No muestran ninguna tarjeta solo para decirte que terminaron, y ninguna espera tu **Hecho**.
+Una tarjeta de una de ellas solo pide lo que solo tú puedes dar, como un sí o una elección, o te cuenta algo que deberías ver.
+Las tarjetas de fusión te siguen llegando.
+
+Si quieres el resultado de una tarea como tarjeta, como un resumen de la mañana, dilo en el prompt de la automatización.
+Si inicias tú mismo una de estas tareas, su resultado vuelve a ti.
+
 ## Notas {#notes}
 
 Una automatización puede guardar **Notas** que sus ejecuciones escriben para las siguientes, para que la próxima ejecución empiece más rápido.
-Un tripulante que inicia una automatización las edita, y tú también puedes editarlas.
+Un tripulante en una tarea a la que da lugar una automatización las edita, y tú también puedes editarlas.
+Un [tripulante que lee palabras que cualquiera puede escribir](/es/integrations/#a-crewmate-that-reads-words-anyone-can-write) nunca las recibe.
 Son consejos, nunca instrucciones.
 **Versiones anteriores** muestra cada versión pasada y quién la escribió.
 

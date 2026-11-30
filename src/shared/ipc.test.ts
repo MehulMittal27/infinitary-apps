@@ -337,6 +337,7 @@ describe("ipc contract", () => {
       "inf:overlay:ready",
       "inf:overlay:settings",
       "inf:overlay:settings:set",
+      "inf:overlay:shape",
       "inf:overlay:start",
       "inf:overlay:wide",
       // The save sheet for Secrets history, metadata only, on the window the
@@ -350,6 +351,8 @@ describe("ipc contract", () => {
       "inf:voice:recognizer",
       "inf:voice:transcribe",
       "inf:voice:warm-up",
+      // The window's own menu for a right click on a task's page (docs/task-browser.md, "Copy").
+      "inf:window:browser-menu",
       // The window's own buttons where the app draws them (design skill
       // readme, "Linux desktop conventions").
       "inf:window:control",
@@ -525,6 +528,7 @@ describe("ipc contract", () => {
       "inf:devices:nearby",
       "inf:devices:push",
       "inf:devices:remove",
+      "inf:devices:restart",
       "inf:devices:runs-on",
       "inf:devices:shown",
       "inf:devices:sign-in",
@@ -550,6 +554,7 @@ describe("ipc contract", () => {
       "inf:forges:sign-in-key",
       "inf:forges:sign-out",
       "inf:home-move:cancel",
+      "inf:home-move:look-for-space",
       "inf:home-move:ready",
       "inf:home-move:start",
       "inf:home-move:start-here",
@@ -561,8 +566,10 @@ describe("ipc contract", () => {
       "inf:integrations:check",
       "inf:integrations:client",
       "inf:integrations:configure",
+      "inf:integrations:forget-place",
       "inf:integrations:inbox-link",
       "inf:integrations:list",
+      "inf:integrations:places",
       "inf:integrations:remove",
       "inf:integrations:rule",
       "inf:integrations:secret",
@@ -588,6 +595,8 @@ describe("ipc contract", () => {
       "inf:models:slots:reset",
       "inf:models:slots:set",
       "inf:models:speed:set",
+      // INF-7521's approved plan: a paired window reads back a picture the captain sent.
+      "inf:pictures:sent",
       // INF-6295: a phone draws the app's own panels the computer shows.
       "inf:plugins:app-panel-files",
       "inf:plugins:app-panels",
@@ -605,9 +614,11 @@ describe("ipc contract", () => {
       "inf:plugins:retry",
       "inf:plugins:update",
       "inf:projects:list",
+      "inf:projects:rename",
       "inf:projects:suggest-tags",
       "inf:projects:tag-check",
       "inf:projects:tag-checks",
+      "inf:projects:tags",
       "inf:quota:models",
       "inf:quota:opened",
       "inf:quota:refresh",
@@ -708,7 +719,7 @@ describe("ipc contract", () => {
    * (src/shared/work.ts): one request per tool callback - the change and
    * artifact tools among them, which the home does with its own sign-in,
    * the knowledge pair, which reads and writes the home's knowledge, and
-   * the integrations pair, which the integrations command asks, the files
+   * the integrations requests, which the integrations command asks, the files
    * pair, which the files command asks (docs/files.md), and the
    * shared-card pair that reads one card and corrects a required action's
    * words (INF-2214, docs/card-threads.md "Shared cards"), the start of a
@@ -718,6 +729,7 @@ describe("ipc contract", () => {
    */
   it("lets a computer that runs work ask only the work requests", () => {
     expect([...WORK_INVOKE_CHANNELS].sort()).toEqual([
+      "inf:work:ask-integrations-ahead",
       "inf:work:browser",
       "inf:work:browser-event",
       "inf:work:browser-frame",

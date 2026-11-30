@@ -1,3 +1,4 @@
+import type { AttachmentRef } from "@shared/attachments";
 import { cardAnswerLines } from "@shared/cardAnswerLines";
 import { ANSWER_DONE_LABEL } from "@shared/cardLeave";
 import type { CardNote } from "@shared/cardNotes";
@@ -87,6 +88,8 @@ export type MessageFacts = {
   notes?: CardNote[];
   /** The original captain caption before pasted-file or settings decoration. */
   captainText?: string;
+  /** The kept copies of the pictures a captain's line sent. */
+  attachments?: AttachmentRef[];
   contributor?: CardContributor;
   answersMessage?: number;
   clarification?: true;
@@ -1139,6 +1142,7 @@ export class CardThreads {
     }
     const owned = [
       raw.requiredActions !== undefined && "required_actions",
+      raw.planParts !== undefined && "parts",
       raw.riskDeclaration && "risk",
       raw.presentationRevision !== undefined && "presentation",
       raw.sinceSeen !== undefined && "since_seen",

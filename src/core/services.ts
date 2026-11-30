@@ -69,6 +69,7 @@ import { isObserveEnabled } from "./observe/gate";
 import { ObserveService } from "./observe/observeService";
 import { createCrewmateTranscriptResolver } from "./observe/transcriptSource";
 import { CardDrafts } from "./orchestrator/cardDrafts";
+import { reachedByCaptainKey } from "./orchestrator/computerFacts";
 import type { CrewSupervisor } from "./orchestrator/crewSupervisor";
 import type { FirstmateAgent } from "./orchestrator/firstmateAgent";
 import { Flagship } from "./orchestrator/flagship";
@@ -97,6 +98,7 @@ import { attachComputerNotices } from "./placed/computerNotices";
 import type { PlacedBrowsers } from "./placed/placedBrowsers";
 import { PlacedSessions } from "./placed/placedSessions";
 import { shellGroupsOf } from "./placed/shellGroups";
+import { hostPlatform } from "./platform";
 import { startHomePlugins } from "./plugins/homePlugins";
 import { createMediatedFetch } from "./plugins/mediatedFetch";
 import { PluginRecords } from "./plugins/pluginRecords";
@@ -115,7 +117,7 @@ import { servedSlots } from "./routing/router";
 import { Runbooks } from "./runbooks/runbooks";
 import type { SecretBroker } from "./secrets/brokers";
 import type { SecretsSettings } from "./secrets/settings";
-import { startSecrets } from "./secrets/wiring";
+import { secretsInstall, startSecrets } from "./secrets/wiring";
 import { readSelfSource, readSelfSourceIdentity, resolveSelfSourceDir } from "./selfSource/resolve";
 import { SessionBinder } from "./session/binding";
 import { BoundsWatcher } from "./session/bounds";
@@ -144,6 +146,7 @@ import { TaskTimeline } from "./tasks/taskTimeline";
 import { WorkPresentation } from "./tasks/workPresentation";
 import { createAppTelemetry } from "./telemetry";
 import { DEV_STARTER_SETTING, readStarterSession } from "./update/devStarter";
+import { readLinuxInstallation } from "./update/linuxInstall";
 import { createInstalledUpdateChecker } from "./update/updateChecker";
 import { usageReportRoutes } from "./usageReport/usageConnection";
 import { adoptBundledGit } from "./workspace/bundledGit";
@@ -274,6 +277,9 @@ export async function createServices(
     namingRule,
     batchesOffered: () => runbooks.offers().has(BATCHED_PULL_REQUESTS_OFFER),
   });
+  // Before the runbook is kept on below: that start reads the project list,
+  // and the registry would keep the answer it read before the runbook went on.
+  runbooks.subscribe(() => repos.runbooksChanged());
   // Someone already batching keeps the runbook on after the update that started it off.
   runbooks.keepOffersInUse();
   // The app's own sign-ins and forges where projects live (docs/forge.md).
@@ -679,6 +685,14 @@ export async function createServices(
     beforeKept: beforeAct,
     devices: workDevices,
     onThisMac: (deviceId) => devices.onThisMac(deviceId),
+    reachedByCaptainKey: (deviceId) =>
+      devices
+        .list()
+        .some(
+          (device) =>
+            device.id === deviceId &&
+            reachedByCaptainKey(device, (address) => devices.ownKeyPlacedIn(address)),
+        ),
     browsers: () => browsersThere,
     profiles: {
       pi: sessionFactories.pi.controlProfile,
@@ -746,6 +760,7 @@ export async function createServices(
     tasks,
     repos,
     cardStore,
+    board: () => taskProtocol.board(),
   });
   const sourceComputer = await ownComputerName({ packaged: host.app.packaged, env: process.env });
   const sourceLocation = {
@@ -936,6 +951,7 @@ export async function createServices(
     takesNoWorkUntilUpdated,
     reachOf,
     updatingOf: homeDevices.updatingOf,
+    restartingOf: homeDevices.restartingOf,
     tasks,
     resources: computerResourceFeed,
     work: workDevices,
@@ -1055,7 +1071,20 @@ export async function createServices(
   cardStack = supervisor;
   const { secrets, secretBrings } = startSecrets({
     host: host.secrets,
+    install: secretsInstall(
+      hostPlatform() !== "linux"
+        ? null
+        : host.app.packaged
+          ? readLinuxInstallation({
+              chip: process.arch,
+              resourcesDir: host.app.resourcesDir,
+              execPath: process.execPath,
+              env: process.env,
+            })
+          : { package: null },
+    ),
     userData: paths.userData,
+    worktreesDir: paths.worktreesDir,
     beforeUse: beforeAct,
     supervisor,
     tasks,
@@ -1252,6 +1281,7 @@ export async function createServices(
     corrections,
     workDevices,
     computers,
+    ownKeyAt: (address) => devices.ownKeyPlacedIn(address),
     homeComputerName,
     host,
     runbooks,

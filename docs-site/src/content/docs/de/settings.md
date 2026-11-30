@@ -1,5 +1,5 @@
 ---
-source: a60f2c026a6febd8
+source: 904d3770a6666fcc
 title: Einstellungen
 description: Was jeder Bereich der Einstellungen enthält – Allgemein und Erscheinungsbild hier erklärt, für den Rest ein Link.
 ---
@@ -53,6 +53,7 @@ Siehe [Deine anderen Computer](/de/your-other-computers/).
   Drück auf **Zurücksetzen**, dann auf **Infinitary zurücksetzen**, und bestätige, dass du es bist, so wie dein Computer es verlangt.
   Siehe [Infinitary zurücksetzen](/de/update-and-remove/#reset-infinitary).
 - **Teilen** enthält den Schalter **Diagnose**, eine Zeile dazu, was die Update-Prüfung uns unabhängig von diesem Schalter mitteilt, und **Was diesen Computer verlassen würde**.
+  **Datenschutzerklärung** öffnet unsere Datenschutzerklärung, die auf Englisch ist, in deinem Browser; die Einstellungen des Telefons → **Allgemein** haben sie auch.
   Siehe [Was deinen Computer verlässt](/de/what-leaves-your-computer/#diagnostics-the-one-switch-that-sends-to-us).
 - **Version** nennt die Version, die du nutzt, und öffnet jede Release-Note, die dir gezeigt wurde, noch einmal.
   Darunter sagt Infinitary, ob du auf dem neuesten Stand bist, mit einer Schaltfläche wie **Nach Updates suchen**.

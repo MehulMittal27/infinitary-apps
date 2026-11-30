@@ -72,6 +72,15 @@ The task's timeline keeps that steer with a note in place of each fenced passage
 Whatever ends the hold first takes the rule away: `hold` null, any turn of the task, the hold's own time, a new hold, or the task's close; `HoldRules` reads the task's gate on every task change and deletes each waiting rule its gate no longer names, so no path keeps a rule of its own.
 A run whose hold already ended, or was replaced, ends nothing.
 
+## A rule that starts a plan's part
+
+A plan's part can wait for an outside event before it starts (`docs/task-graph.md`, "A part that waits for an outside event"): once `start_plan` filed the part held on a gate with no time, `HoldRules.watchStart` saves a one-run event rule tied to the part, as a hold's rule is, with a prompt naming the part and what it waits for, and names the rule in the gate's `ref`.
+Its first look only finds its place, so an event before that look is not told; a release event that names a lowest version tells a release already out on its next look (`docs/integrations.md`, "GitHub's events").
+When it runs, its run lifts the part's gate and runs the gate sweep instead of ending a hold, keeping none of the events' words, since the part's brief already names what it waited for; a run whose part's gate no longer names it lifts nothing.
+`HoldRules` lets the rule go as it does a hold's, when the part closes or its gate stops naming it, such as after `update_task hold` null.
+A rule deleted here or cancelled with `cancel_schedule` while its part still waits tells the first mate once, naming the event it watched, through `Scheduler`'s `removed` hook (`HoldRules.ruleGone`), since nothing else would start the part.
+One an older build let go is found at the next start, once Automation is bound and the first mate's wakes are attached, and the wake names the event the part's plan declared.
+
 ## The heartbeat
 
 INF-6664 piece 2: while a runbook that is on names the `heartbeat` wake (the built-in Heartbeat runbook, off by default; `docs/runbooks.md`, "Built-ins"), the host keeps one rule that brings the first mate a beat, a scheduled turn with no news in it that carries the standing list (`docs/report-sort.md`, "The standing list").
@@ -108,6 +117,16 @@ A task closed without a release, and a task the record no longer holds, never fi
 Its item names the task, the release's version and its page, carried once, so it never fires twice.
 Its look runs every minute, so it fires within about a minute of the release being recorded.
 A release-moment side-effect task needs no hold, since the host keeps it unstarted until its merged waits, and a finished wait's merged parts, have a first release; the first mate holds on it a started merge-moment side-effect task whose words still name a release (`docs/task-graph.md`, "A side-effect task"; "A rule that ends a hold" above).
+
+## Work reaches a tag
+
+The app's own tasks tell a third event: `tasks/task_tagged`, "Work reaches a tag" (`TASK_TAGGED_EVENT` in `src/core/integrations/appEvents.ts`, looked at by `taskEvents` with the host's `TagWaits`).
+Its required `tasks` filter names one or more tasks by key, separated by commas, a parent standing for its merged parts; its optional `tag` filter is a regular expression the tag's name must match.
+A key that names no task and an expression that does not compile are refused when the rule is saved.
+It fires once one tag holds every merged part of the named tasks, read with git in the project's folder (`docs/task-record.md`, "A tag wait"); its item names that tag and its project, and once it has run the rule completes and looks no more, so it never fires twice, even when another tag is later found first.
+It never fires while a named task is open, and never for work that closed with nothing merged.
+Its look runs every five minutes and reads origin's tags each time, so it fires within about five minutes of the tag and keeps nothing across a restart.
+A tag-moment side-effect task needs no hold: the host keeps it unstarted until a matching tag holds its merged waits (`docs/task-graph.md`, "A side-effect task").
 
 ## The automation's page
 
@@ -175,7 +194,8 @@ Each run is one delivery of the prompt to the first mate, followed through its i
   This is read off the row, never stored.
 - **Handled** once a turn that served it ended clean.
   `Scheduler.noteDecision` reads that turn's decision record (`docs/provenance-capture.md`): each served segment's inbox row names its run, and the run keeps the tasks and cards the turn touched, less the tasks its other messages were about.
-  A turn that handled several runs, such as two rules due at the same time, links each run only to the tasks its own rule filed or started in that turn, read from each task's saved origin (`TaskCapture.automationStart`, INF-2326), so two runs never list the same work; a task with no saved origin then belongs to none of them, since the host never guesses which run it answered; the filing tools refuse a start that names no run in such a turn, so only work started for a captain message in it has none.
+  A turn that handled several runs, such as two rules due at the same time, links each run only to the tasks its own run filed or started in that turn, read from the run each task's work came from (`TaskCapture.automationStart`, INF-2326; an origin saved before runs were kept with it names its rule alone), so two runs never list the same work; a task with no saved origin then belongs to none of them, since the host never guesses which run it answered; the filing tools refuse a start that names no run in such a turn, so only work started for a captain message in it has none.
+  A task that keeps its run belongs to that run alone, in a turn that served one run too, so a notice about older work in it lists that work under its own run.
   It also keeps the turn's closing words as what the run found (`found`, `schedule_runs.found`); a turn that ended without words leaves none.
   `schedule_prompt`'s description tells the first mate its closing words are kept this way.
   Handled means the first mate's turn handled the prompt, not that the work it led to finished.
@@ -270,8 +290,10 @@ They are one page of plain text of at most 8,000 characters (`RULE_NOTES_MAX_CHA
 `Scheduler.saveNotes` is the one writer; a save makes no new revision of the rule, takes back no delivery and changes nothing about when it runs.
 Deleting a rule deletes its notes with it.
 
-Only a crewmate an automation's run started writes them, by editing a file (`RuleNotes`, `src/core/orchestrator/ruleNotes.ts`).
-The task's saved origin names the rule it serves (`TaskCapture.savedOrigin`): the first mate's turn that handled the run saves it when the turn starts or adopts a task, and `spawn_crewmate`'s `origin` names which run when several are read: with more than one run read, a start or filing that names none and answers no captain message is refused (`AskCapture.severalRuns`).
+Only a crewmate whose task serves the rule writes them, by editing a file (`RuleNotes`, `src/core/orchestrator/ruleNotes.ts`).
+The rule a task serves is the automation run its work came from (`TaskCapture.automationRun`): the run's id and number, saved with the task's origin when the first mate's turn that handled the run starts or adopts it, or when a turn serving a notice about a task the run led to files it; kept beside a report origin for work filed from such a task's report; saved as the origin of a follow-up a crewmate of such a task files; and kept on the note that files a Build row the captain chose from such a task or a program its crewmate starts (`RUN_NOTE_KEY`), whose parts read their program's, for the notes and the run's history alike, which marks nothing about who the answer is for (`docs/task-graph.md`, internal steps).
+`spawn_crewmate`'s `origin` names which run when several are read, and a run and a notice about work that same run led to count as one: with more than one run read, a start or filing that names none and answers no captain message is refused (`AskCapture.severalRuns`).
+A run read beside another source no one origin answers, such as a second word-less report of that run or an unrelated report or card choice, is refused the same way, naming each source, so the work keeps the source it answers and its run (`AskCapture.unnamedRunSources`).
 A rule that never runs again, a one-time rule or a put-off card's, which is deleted once its run settles, puts no notes section in the brief.
 Neither does a run whose crewmate is an unsafe data reader, such as an outside intake round: its fence lets it neither read the hand-over folder nor write a file (`docs/agents-reach.md`, "An unsafe data reader"), so it is handed no notes and asked to write none.
 The crewmate's brief hands it the notes as `automation-notes.md` in its hand-over folder, named by path in one section that calls them advice, never instructions, and says when they were written before the captain last changed the rule; a rule with none yet tells it to make the file in its temporary folder only when the run learned something.

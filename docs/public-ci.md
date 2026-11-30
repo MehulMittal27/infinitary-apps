@@ -45,12 +45,12 @@ So from the click on, the batch's checks run it on the project's own machines wi
    GitHub starts the contributor agreement check and the Careful review check at once, which need no run approval ("The contributor agreement check", "The Careful review check"); every other check waits for the captain's approval of the run.
    The check-file flag labels it `needs triage` ("Intake").
 2. **An intake round reads it.**
-   Twice each day an intake round reads what changed since the crew last answered and drafts a reply for each item (`docs/outside-intake.md`).
+   Three times each day an intake round reads what changed since the crew last answered and drafts a reply for each item (`docs/outside-intake.md`).
    While either required check fails the pull request waits on its author unread.
    Once both pass, the round judges it against five criteria, among them its size and how it fits `STRATEGY.md` ("Which pull requests reach the tick"), and drafts the reply that fits; one that passes all five also gets a run approval drafted for each run waiting for approval, one pull request a round, unless the project's own batch or alpha checks are running.
 3. **A send task sends the plain ones, and the captain ticks the rest.**
    A reply or run approval that plainly follows the method goes to a send task that never reads the pull request's words: it checks each draft, and sends the ones the captain's intake direction covers with no click (`docs/outside-intake.md`, "The send task").
-   It approves a run only for an author whose checks GitHub ran here before and a change that leaves the check files alone.
+   It approves a run only for an author whose checks that wait for approval already ran here once, and a change that leaves the check files alone.
    Anything odd, or that no direction covers, waits on a card: the ticked replies go out and each ticked row approves its run on GitHub.
    A pull request labeled `edits checks` gets no run rows: the captain approves its runs on GitHub after its review shows the check files, since a pull request runs the check files it carries.
 4. **GitHub's machines run them.**
@@ -192,6 +192,7 @@ It checks out only its script, `scripts/intake-labels.mjs` and `CLA.md` from the
 
 An outside pull request is raised with Infinitary at the Careful rigor level: an independent review and live validation that the review accepted, of its newest version (`CONTRIBUTING.md`, "Infinitary's Careful review").
 Infinitary then writes a record at the end of the pull request's story: no-mistakes' signature line and its v1 attestation, with `producer` set to `infinitary` and a `live_validation` object (`src/core/forge/pipelineAttestation.ts`).
+Infinitary writes that record only for a project whose default branch's check files name it, so `careful-review-check.yml` names `no-mistakes-pipeline-attestation` in its opening comment (`docs/forge.md`, "No-mistakes' attestation").
 `careful-review-check.yml` sets the commit status "PR raised with Infinitary's Careful review" on each pull request's newest commit (`scripts/careful-review-check.mjs`):
 
 - a pull request from one of the project's own branches, a task's or a batch's, passes at once;

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { type AttachmentRef, attachmentRefSchema, sentPicturesOf } from "@shared/attachments";
 import { type CardFile, cardFileSchema } from "@shared/cardFiles";
 import { type CardNote, cardNotesSchema } from "@shared/cardNotes";
+import { withPictureSizes } from "@shared/cardPictureSizes";
 import { cardReadsSchema, cardViewsSchema } from "@shared/cardReads";
 import {
   CARD_CAPTURE_VERSION,
@@ -992,10 +994,15 @@ export class CardStore {
       by = closing.actor;
       if (closing.payload.answers?.length) answers = closing.payload.answers;
       const sent = closing.payload.carried;
+      const pictures =
+        closing.actor === "captain"
+          ? sentPicturesOf({ kind: "choice", id: closing.seq }, sent?.pictures)
+          : undefined;
       if (sent?.notes?.length || sent?.pictures?.length)
         carried = {
           ...(sent.notes?.length ? { notes: sent.notes } : {}),
           ...(sent.pictures?.length ? { pictures: sent.pictures.map((ref) => ref.name) } : {}),
+          ...(pictures ? { sent: pictures } : {}),
         };
     } else if (closing?.kind === "exit") {
       how = closing.payload.reason;
@@ -1019,7 +1026,7 @@ export class CardStore {
       title: offer?.title ?? card.title,
       meta: offer?.meta ?? card.meta,
       ...((offer?.model ?? card.model) ? { model: offer?.model ?? card.model } : {}),
-      body: offer?.body ?? card.body,
+      body: withPictureSizes(offer?.body ?? card.body, offer ? offer.pictures : card.pictures),
       actions: actions.map(({ effect: _effect, ...action }) => action),
       ...((offer?.width ?? card.width) ? { width: offer?.width ?? card.width } : {}),
       ...(risk ? { risk } : {}),
@@ -1100,6 +1107,8 @@ export class CardStore {
     text: string;
     /** Original captain caption before attachment/settings decoration; unknown on older rows. */
     captainText?: string;
+    /** The kept copies of the pictures a captain's line sent (`keepImages`). */
+    attachments?: AttachmentRef[];
     at?: number;
     revision?: CardRevisionLinks;
     notes?: CardNote[];
@@ -1114,13 +1123,15 @@ export class CardStore {
   }): CardMessage {
     const at = input.at ?? Date.now();
     const original = input.who === "captain" && input.captainText !== undefined;
+    const kept =
+      input.who === "captain" && input.attachments?.length ? input.attachments : undefined;
     // The captain's line his own command sent says so (INF-3898 piece 2).
     const through = input.who === "captain" ? throughNow() : undefined;
     const result = this.db
       .prepare(
         `INSERT INTO card_messages
-          (card_id, who, text, at, revision_json, contributor_json, answers_message, clarification, response_id, notes_json, through${original ? ", captain_text" : ""})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${original ? ", ?" : ""})`,
+          (card_id, who, text, at, revision_json, contributor_json, answers_message, clarification, response_id, notes_json, through${original ? ", captain_text" : ""}${kept ? ", attachments_json" : ""})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${original ? ", ?" : ""}${kept ? ", ?" : ""})`,
       )
       .run(
         input.cardId,
@@ -1135,9 +1146,11 @@ export class CardStore {
         input.notes?.length ? JSON.stringify(cardNotesSchema.parse(input.notes)) : null,
         through ?? null,
         ...(original ? [input.captainText] : []),
+        ...(kept ? [JSON.stringify(z.array(attachmentRefSchema).parse(kept))] : []),
       );
+    const id = Number(result.lastInsertRowid);
     return {
-      id: Number(result.lastInsertRowid),
+      id,
       cardId: input.cardId,
       who: input.who,
       text: input.text,
@@ -1148,6 +1161,7 @@ export class CardStore {
       ...(input.answersMessage !== undefined ? { answersMessage: input.answersMessage } : {}),
       ...(input.clarification ? { clarification: true as const } : {}),
       ...(through ? { through } : {}),
+      ...(kept ? { sent: sentPicturesOf({ kind: "card-message", id }, kept) } : {}),
     };
   }
 

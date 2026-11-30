@@ -67,7 +67,6 @@ import { currentChange } from "../storage/changeProjection";
 import type { CardRefusal, CompletionOffer, TaskRecord } from "../storage/taskRecords";
 import { keptYeses } from "../tasks/alreadyAllowed";
 import { recordValidation as checkValidationTransition } from "../tasks/liveValidation";
-import { keepPlanSteps } from "../tasks/planSteps";
 import { TaskService } from "../tasks/taskService";
 import { followBase } from "./baseFollow";
 import { CardBrowserActions } from "./cardBrowserActions";
@@ -86,7 +85,9 @@ import {
   keptApprovalLine,
 } from "./mergeAuthorization";
 import { type MergeCardWalk, mergeCardAnswer } from "./mergeCardSteps";
-import { skipRulesStrip, writeAskStrip } from "./requestStrips";
+import { planPartsStrip } from "./planPartsStrip";
+import { checkPlanDeclaration, keepPlanSteps, type PlanEventCheck } from "./planStarts";
+import { allowsStrip, skipRulesStrip, writeAskStrip } from "./requestStrips";
 import type { MergeBehind } from "./settleCardFacts";
 import type { SettleOwners } from "./settleOwners";
 import { contributionStatusLine, pendingMergeLine } from "./settleWords";
@@ -129,7 +130,7 @@ function settles(actions: readonly { effect?: unknown }[] | undefined): boolean 
 }
 
 /** What a crewmate's cards reach of the supervisor beyond its options. */
-export type CrewmateCardsHost = {
+export type CrewmateCardsHost = PlanEventCheck & {
   now(): number;
   readonly cards: CardService;
   /** Settling and closing, for the merge approval a new merge card replaces. */
@@ -267,7 +268,7 @@ export class CrewmateCards {
 
   /**
    * The reader check on a crewmate's own card (docs/card-authoring.md, "The
-   * reader check"): once the card is up, its four readings are asked and
+   * reader check"): once the card is up, its two readings are asked and
    * any that did not pass are added to the answer as facts. A refused card
    * is never read, and a check that is off, fails or finds nothing adds
    * nothing; the card is never held for it.
@@ -614,7 +615,7 @@ export class CrewmateCards {
           // batch carries it (docs/task-graph.md, "Following the part under it").
           const behind = contributing
             ? undefined
-            : await followBase(this.options.tasks, task.id, head);
+            : await followBase(this.options.tasks, task.id, head, this.options.repos);
           if (behind) throw new Error(`Card refused: ${behind}.`);
           const { presentationRevision: _revision, selectedRequest: _selected, ...rest } = input;
           return await this.addCrewmateCard(
@@ -798,8 +799,7 @@ export class CrewmateCards {
         "shape",
         "required_actions is missing",
       );
-    if (input.requiredActions !== undefined)
-      this.options.tasks.delivery.validateRequiredActions(task.id, input.requiredActions);
+    checkPlanDeclaration(this.options, task.id, this.isAnswerTask(task.id), input, this.host);
     // A merge the blocks rule would refuse on the click is refused here
     // instead: only Firstmate can clear the wait, so the card would be a
     // button that cannot work. (Open children stay a click-time decision:
@@ -930,7 +930,12 @@ export class CrewmateCards {
     };
     const seen = ownMerge ? seenBefore(record?.delivery, offered) : undefined;
     const summary = seen ? sinceSeenSection(sinceSeen, seen) : "";
-    const card = strip || summary ? { ...shown, body: `${summary}${shown.body}${strip}` } : shown;
+    // When each part and step starts sits first, under the plan's steps lead.
+    const parts = planPartsStrip(this.options, task.id, input);
+    const card =
+      strip || summary || parts
+        ? { ...shown, body: `${summary}${parts}${shown.body}${strip}` }
+        : shown;
     // The merge card of a task that merges on its own is the app's own
     // merge (INF-2744): the app approves it as it goes up (`mergeFromCard`).
     // Its crewmate's asks-first declaration, or a hold, leaves it to the
@@ -1052,7 +1057,8 @@ export class CrewmateCards {
         const shownCard = this.host.cards.get(id);
         if (appMerges && shownCard && this.mergeFromCard(task.id, id, declaredMerge))
           this.showMerging(task.id, shownCard);
-      } else keepPlanSteps(this.options.tasks, task.id, this.host.cards.get(id), card);
+      } else
+        keepPlanSteps(this.options.tasks, task.id, this.host.cards.get(id), { ...input, ...card });
       const since =
         ownMerge || sinceSeen
           ? sinceSeenNotice({
@@ -1768,17 +1774,6 @@ function allowsRefusal(input: DeclaredCardInput): void {
     throw new Error(
       "Card refused: allows needs covers, saying what the captain's yes allows, as the card asks it.",
     );
-}
-
-/** What the captain's yes on the marked action is kept as, drawn by the host after the lint. */
-function allowsStrip(label: string, covers: string): string {
-  return [
-    '<section class="inf-call" data-inf-call="allows">',
-    `<div class="inf-call-k">${escapeCardText(label)} is kept as your yes to</div>`,
-    `<div class="inf-call-line" data-inf-call-line>${escapeCardText(covers.trim())}</div>`,
-    '<p class="inf-muted">It holds for the rest of this task, its review, a retry on a stronger model and any task that takes over its work. Tell the first mate to take it back.</p>',
-    "</section>",
-  ].join("");
 }
 
 /**

@@ -1,5 +1,5 @@
 ---
-source: 687152f8b55d6613
+source: 178b915998d87e85
 title: iPhone et iPad
 description: Demandez une invitation TestFlight privée pour Infinitary sur iPhone et iPad, puis rejoignez votre ordinateur pour lire les cartes et envoyer des messages.
 ---
@@ -30,6 +30,14 @@ Si l’appareil photo n’est pas autorisé, collez plutôt le lien.
 
 Votre téléphone et votre ordinateur doivent partager un réseau : le même Wi-Fi, ou le même réseau privé quand vous êtes ailleurs.
 Ne rejoignez que votre propre ordinateur.
+
+## Découvrir un exemple {#look-around-a-sample}
+
+Si vous n’avez pas encore d’ordinateur à rejoindre, touchez **Découvrir un exemple** sous les trois façons d’entrer.
+Il ouvre un ordinateur inventé avec quelques cartes, tâches et Activité, pour répondre à une carte et envoyer un message.
+Tout reste sur votre téléphone, et un message reçoit une réponse qui le dit.
+Pour revenir, touchez **Quitter l’exemple** sous la barre du haut, ou dans Réglages → **Votre ordinateur**.
+Le premier écran donne aussi le lien **Obtenir Infinitary pour votre ordinateur**, car l’app fonctionne avec Infinitary sur votre ordinateur.
 
 ## Plus d’un ordinateur {#more-than-one-computer}
 
@@ -82,6 +90,36 @@ Elle revient aussi quand la fenêtre s’élargit suffisamment.
 La zone de message se trouve au bas de **Accueil**.
 Tapez, ou utilisez la dictée de votre clavier, et joignez des photos de votre photothèque.
 Vos derniers messages et les réponses de votre second s’affichent au-dessus de la zone.
+
+## Infinitary sur votre écran d’accueil {#infinitary-on-your-home-screen}
+
+Ajoutez le widget d’Infinitary pour voir ce qui vous attend sans ouvrir l’app.
+Maintenez le doigt sur un espace libre de votre écran d’accueil, touchez **Modifier** puis **Ajouter un widget**, et choisissez **Infinitary** en petite, moyenne ou grande taille.
+
+- Le widget compte les tâches qui vous attendent et les tâches en cours sur l’ordinateur que montre votre téléphone, dans tous ses projets, et nomme les cartes en attente les plus récentes et les tâches en cours.
+- Touchez une carte pour l’ouvrir dans **Accueil**, ou une tâche en cours pour ouvrir son historique dans **Tâches**.
+  Le petit widget ouvre sa première carte.
+- Le grand widget a la zone de message : touchez-la pour ouvrir **Accueil** prêt à écrire.
+- Quand aucune carte ne vous attend, le widget montre votre second.
+
+Le widget montre ce qu’Infinitary a vu en dernier, avec l’heure, dans le thème propre à votre téléphone.
+Il se met à jour tant qu’Infinitary est ouvert sur votre téléphone ; quand Infinitary est fermé, il se met à jour chaque fois que votre ordinateur envoie la notification d’une carte ou en retire une.
+Les noms des cartes et des tâches s’affichent tant que votre téléphone est déverrouillé.
+Quand vous quittez ou oubliez l’ordinateur affiché, le widget se vide et vous invite à ouvrir Infinitary.
+
+## Raccourcis et Siri {#shortcuts-and-siri}
+
+Infinitary ajoute trois actions à l’app Raccourcis, que vous pouvez aussi lancer depuis Siri ou Spotlight.
+
+- **Écrire à votre second** envoie un message au second de l’ordinateur que montre votre téléphone, sans ouvrir Infinitary.
+  Elle ne dit l’avoir envoyé qu’une fois le message reçu par votre ordinateur ; si votre ordinateur reste hors de portée pendant 15 secondes, elle dit que rien n’a été envoyé et ne réessaie pas.
+- **Voir ce qui attend** dit combien de tâches vous attendent et combien sont en cours, nomme les cartes en attente et montre le widget moyen.
+  Si votre ordinateur est hors de portée, elle répond avec ce qu’Infinitary a vu en dernier, et quand.
+  Dans un raccourci, elle transmet les nombres et les cartes en attente à l’action suivante.
+- **Ouvrir une carte en attente** ouvre Infinitary sur la première carte en attente, ou sur celle que vous choisissez.
+
+Quand votre téléphone est verrouillé, chaque action demande d’abord Face ID ou votre code.
+Aucune action ne répond à une carte ni ne change votre travail.
 
 ## Les réglages sur le téléphone {#settings-on-the-phone}
 

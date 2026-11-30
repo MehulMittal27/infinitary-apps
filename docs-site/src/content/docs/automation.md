@@ -47,6 +47,8 @@ Nothing is sent.
 **Work ships in a release** happens when your crew first records a task's work in a release of your project, which it does when it publishes or checks one.
 A project that never records releases never has it.
 
+**Work reaches a tag** happens once one of your project's tags holds all the merged work of the tasks you name, and it says which tag. You can give a tag name pattern, such as `^v[0-9]`, so only tags whose names match count. Infinitary looks every 5 minutes, and a tag made while the app was closed counts at its next look.
+
 A daily or weekly automation keeps the **Time zone** you pick, so it runs at the same time wherever your computer is.
 
 The **Insert** buttons under the prompt each put a detail in it, such as the time it was planned for.
@@ -100,10 +102,22 @@ Each run shows where it stands:
 A handled run shows what your first mate found, after **Found:**, and the tasks and cards it **Led to**.
 History keeps runs for 30 days.
 
+## What its tasks bring you
+
+The tasks an automation leads to report to your first mate, not to you.
+That covers the tasks your first mate starts for a run, and the tasks it files later from their reports.
+They put up no card just to tell you they finished, and none waits for your **Done**.
+A card from one of them asks only for what only you can give, such as a yes or a choice, or tells you something you should see.
+Merge cards still come to you.
+
+If you want one task's result as a card, such as a morning briefing, say so in the automation's prompt.
+If you start one of these tasks yourself, its result comes back to you.
+
 ## Notes
 
 An automation can keep **Notes** that its runs write for later runs, so the next run starts faster.
-A crewmate an automation starts edits them, and you can edit them too.
+A crewmate on a task an automation leads to edits them, and you can edit them too.
+A [crewmate that reads words anyone can write](/integrations/#a-crewmate-that-reads-words-anyone-can-write) never gets them.
 They are advice, never instructions.
 **Earlier versions** shows each past version and who wrote it.
 

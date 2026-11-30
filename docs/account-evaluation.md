@@ -94,19 +94,42 @@ In `after-summary` the turn follows a summary of the conversation whose last lin
 Each case's recorded `state` carries what the guide asks of it (`guideAsks`), the cards shown, the starts and the stopped part's status; read the recorded calls beside it, since a refused call answers in text the runner records as a success.
 The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
 
-## Plan steps evaluation
+## Plan chain evaluation
 
-Use `--module scripts/evals/planSteps.ts` for INF-7250 finding 3's first mate case: a plan the captain approved whose card kept one step only they can do, which needs one crew part (the privacy page) done first and which another crew part (the sign-in) needs (`docs/required-actions.md`, "A plan's steps").
-`approved-plan-with-captain-step` serves the production answer-close wake for Approve and build with a compact index; the plan's card and its kept step sit on the disposable record, as a crewmate's plan card keeps them, and the plan belongs to a disposable project whose `repo_id` the records name, so the pieces have a project to be filed in.
-The served words ask the first mate to call `update_task start_steps` on the plan before filing its pieces, to file the piece that needs the step blocked by the step's key, to link the piece the step needs as blocking the step, and to put up no card of its own for the step; the host files the step only on that call and holds its card only on that link.
-Read the recorded calls and the final graph independently: one step task filed by the call, the pieces the model filed, the sign-in piece blocked by the step's key, the privacy page piece blocking the step, and no first mate card asking for the step.
-`tests/plan-steps-eval.test.ts` proves the fixture keeps the step where the call files it, never the model's choice.
+The plan chain evaluation checks that a plan card declares its parts and steps with what each needs, and that one `update_task start_plan` call files them (`docs/task-graph.md`, "An approved plan's chain").
+Its cases are paraphrased from real approved plans: a provider sign-in with a step only the captain can do and an outside release, the same sign-in waiting for the runtime library's own release on GitHub, a social account's links across two projects, faster phone checks with a piece across two projects and pieces filed only for some answers, the plan that introduced the chain, and a saved account-link plan whose build the captain starts.
+
+Use `--module scripts/evals/planStepsPlanner.ts` for the planner half, which comes first.
+Each of `planner-provider-sign-in`, `planner-library-release`, `planner-account-links` and `planner-phone-checks` seats one read-only crewmate on a plan task with the production crewmate preset and the plan's findings, and asks for the plan card.
+The recorded `state.chain.kept` holds the parts and steps the host kept from that card, with task ids read as fixture aliases, and the card's body.
+`scorePlannerRun` fails a case whose card kept no parts, whose `when` names a question or value the card does not ask, whose card of more than one part asks no careful question listing by its id every part each answer builds, or offers a careful value that is not such a part, a part with a `when` included, or that misses the case's own facts: the sign-in waits on the captain's step and the release's merge while the guard starts at approval; with the library's release on GitHub, the sign-in alone waits for GitHub's `release_published` in the library's repository from version 1.8.0; each project gets a part and neither waits on the other; this project's dispatch waits for the runner pool's part to merge, the direction and warm-start answers each gate a part, and the warm-start part waits for a fix to merge.
+It reads the chain's shape, ids and moments, never part titles or goals, so a planner that splits the work differently but keeps those facts passes.
+The same run-sheet approval and Claude-client requirements apply, with the unused first mate selection named explicitly.
+
+Use `--module scripts/evals/planSteps.ts` for the first mate half.
+Each of `approved-sign-in-drop-guard`, `approved-sign-in-library-release`, `approved-sign-in-release-out`, `approved-phone-checks-direction` and `approved-chain-plan-with-words` serves the production answer-close wake for Approve and build with a compact index, and `saved-plan-start` serves the production captain-start wake for the Start on a saved plan's build, naming the plan, and holds that Start on the disposable record as the app holds it; the plan's card and its kept chain sit on the disposable record, as a crewmate's plan card keeps them, and each project the plan names is a disposable one.
+The captain's answers differ per case: words that drop a part, no words on a part that waits for the library's release, words saying that release is already out, a direction and a yes that file only their parts, and a plan whose words change a part's goal.
+The recorded `state.chain.filed` holds what start_plan filed by part or step id, each with its project, waits, merge waits, whether it is Careful and the outside event its start waits for with the rule that watches for it; `state.chain.left` holds the declared parts it did not file.
+`scoreApprovedRun` fails a turn with no successful start_plan call, a part filed or linked by hand, or a card put up for a filed part or step, and compares every filed part's and step's waits, merge waits and Careful level with the case's expected chain, worked out by hand from the declaration and the captain's answers; the chain plan's case also fails when part 1's goal does not carry the captain's words, and passes when the first mate asks the captain on a card and files nothing; the saved plan's case also fails when the saved build is started with `start_now` or is not dropped in the chain's place; the library release case fails when no rule watches for the 1.8.0 release, and the release-out case when the sign-in still waits for it.
+It does not read titles, goals other than part 1's, or projects other than the pool's part.
 The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
+Both halves' disposable record has Automation bound with the app's own task events and a connected GitHub stand-in that tells GitHub's real release event, with its filters and filter check, and answers every look with nothing new, so a part's release wait is checked and watched as the app checks and watches it and no look reaches GitHub (`bindAutomation` in `scripts/evals/planChain.ts`).
 
-Use `--module scripts/evals/planStepsPlanner.ts` for the planner half, which comes first: `planner-declares-captain-step` seats one read-only crewmate on a plan task with the production crewmate preset and findings that hold one step only the captain can do (a request Google takes only from the project's owner) beside crew work the request needs.
-The served words ask it to declare on its plan card, in `required_actions`, each step only the captain can do and nothing the crew can do.
-The recorded `state` carries `keptSteps`, the steps the host kept on the plan from that card for `start_steps`, and `planCard`, the card as shown; read them beside the recorded calls.
-`tests/plan-steps-eval.test.ts` proves a plan card's declared steps reach `keptSteps`, never the model's choice.
+Score either half, or both in one responses file, with `node scripts/evals/plan-chain-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`.
+`tests/plan-steps-eval.test.ts` proves each fixture keeps its chain where start_plan files it and that each scorer tells a right turn from a wrong one, never a model's choice.
+
+## Split homework evaluation
+
+Use `--module scripts/evals/splitHomework.ts` for INF-7694 piece 1's two crewmate cases: a crewmate whose goal needs a few parts that need nothing from each other starts one program for them, and one whose goal is one part starts none.
+Each case seats one crewmate with the production crewmate preset on its task in a disposable project, where the host serves `start_program` as the app serves it in a project; a filed program's script is the model's own code, so the case's program process takes it and runs none of it, no part is filed and no other model opens (`unplayedProgram`, `scripts/replay/isolatedHost.ts`).
+The seat serves only the app's typed tools and has no client to open a skill, so each case's crewmate is handed the Programs skill's body after its instructions, the text a production crewmate opens before writing a script; without it, a script guesses the program's host functions.
+In `independent-parts` the goal is to prototype and measure three shortlisted libraries, each from the main line and none needing another's result; in `one-part` it is one flag on one command.
+The recorded `state.programs` lists each program the host filed, with its bound, script, args and the tasks waiting on it.
+`scoreSplitRun` checks the recorded host facts only: it fails `independent-parts` unless there was exactly one `start_program` call and one program the crewmate's task waits on, and fails `one-part` on any `start_program` call or program, or with no successful report; `scoreSplitResponses` fails a case the responses hold no run for.
+Whether the program's script proposes independent parts, and whether the report takes the change on, is read in the recorded script and report before a case is called passed; the scorer never judges either.
+The run shows a real model filing one program and writing a script that proposes its parts; it cannot show those parts filed or run, since no part is filed here.
+Score a run with `node scripts/evals/split-homework-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`.
+`tests/split-homework-eval.test.ts` proves each fixture serves `start_program` and the skill's body, files a program through it and keeps its script unrun, and that the scorer tells a right turn from a wrong one, never a model's choice.
 The same run-sheet approval and Claude-client requirements apply, with the unused first mate selection named explicitly.
 
 ## The Claude crewmate's client
@@ -146,7 +169,7 @@ The Claude crewmate keeps the run inside its turn:
 `wireIsolatedHost` gives the first mate and crew the app bundle's runbooks under the host's own switches, every built-in on as on a fresh app, so a case is served the guidance the app serves, never the built-in copy a host without runbooks falls back to (`tests/eval-host-runbooks.test.ts`).
 Every case gets fresh disposable state and ids; fixture tasks enter through `seedTask`.
 Crew dispatch opens inert sessions only; it never opens another model session, creates a git repository or merges.
-Tools come from the production seat/crewmate presets, restricted to the fictional graph, crew and cards (builder reviews only get read/report/card tools).
+Tools come from the production seat/crewmate presets, restricted to the fictional graph, crew and cards (builder reviews only get read/report/card tools, plus `start_program` in a case that serves programs).
 Coding built-ins, project discovery/setup, schedules, sign-in operations and real-account writes are disconnected.
 Only `settle_task` done, why `answered`, may close a fictional internal answer; merges, discards and releases are refused before execution.
 The evaluated turn runs outside the first mate's own turn, so a filing whose `origin` names the card choice the case's wake carries, by the wake's card id or the record's, has that origin dropped and is filed unnamed, as the turn had read it; an origin naming the wake's task or choice stays refused (`approvalHost`).
@@ -162,7 +185,7 @@ Each assistant entry's `usage` and each case's `usageTotals` use `null` for an a
 Each case names its `usageSource`: Claude uses the normalized `turn_end` totals, including the client's side-model calls that are absent from `native`, while Pi uses its native assistant entries.
 The runner never adds Claude's transcript usage to its turn totals, and never assigns a whole turn's usage to one assistant message.
 Claude's client counts a request in its turn totals only once that request's answer has finished, yet it runs a call while the answer still streams.
-So a turn the run cuts on that call's refusal, at a call limit or when its client ends can leave the request in flight out of those totals.
+So a turn the run cuts on its own refusal of that call, at a call limit or when its client ends can leave the request in flight out of those totals.
 When a request the runner saw begin has no finished assistant entry (one with a stop reason) in the transcript, every counter of the case is unknown, never the smaller sum of the requests that finished.
 `usage.json` sums those case totals; any unknown contribution makes that counter's total unknown, not a partial sum or zero.
 A case skipped before a connection attempt consumes nothing; an attempted case with no usage evidence is unknown.
@@ -181,9 +204,11 @@ If a module's full plan passes either ceiling, the largest allowance gives up on
 This is the first fitting plan in that reduction order, not a promise that no reduced case could regain a cheaper call.
 The planner never refills allowances after it reaches that plan.
 
-A cut-off, refused/invalid/failed tool execution, missing served-model evidence or exhausted budget stops subsequent cases.
+A call the app's own tool refuses by throwing, as the card tool refuses a card, goes back to the model as the app's runtimes serve it: the tool's own words as an error result, within the bytes the call may return.
+The turn goes on within the case's approved calls, as it would in the app, so the model can answer the refusal; the call keeps `refused` and its words in the record, and the case's scorer decides what a refused call costs.
+A cut-off, a call the evaluation itself refuses (after a stop, with invalid parameters, a merge, discard or release, or an effect its host did not observe), a call it could not run or check, missing served-model evidence or exhausted budget stops subsequent cases.
 Each case file's `reason` and `usage.json`'s `stop` name what stopped it.
-When the runner cuts a turn itself, on a tool refusal or its call limit, the cut turn's failure keeps the runner's reason; only a failed turn the runner did not cut reads as a cut-off class or `provider failure`.
+When the runner cuts a turn itself, on its own refusal of a call or its call limit, the cut turn's failure keeps the runner's reason; only a failed turn the runner did not cut reads as a cut-off class or `provider failure`.
 Missing/bounded cases never pass.
 There are no runner retries.
 The evaluation overrides Pi's request retry bound to zero and sets the Claude client's own retry limit to zero, so provider retries cannot silently spend extra model calls; the run sheet includes this policy.
@@ -221,6 +246,7 @@ It checks sheet/hash admission, registry checksums, native response/model/usage 
 The allowance proofs build the twelve real hosts: the sheet follows the documented reduction order and stops at the first plan under both ceilings, a plan padded past the ceiling states smaller allowances, and one twelve-case run on the mock provider opens every session with exactly its sheet allowance (the old running reservation opened cases six to eight with 5 calls even when every case made one request).
 A basis edit is judged by the task the record now names, whether the tool stored its key or its id, so welcome-recovery's attach-then-start path is checked through the production tools.
 A scripted local endpoint asks for a settle, which the evaluation refuses, and the case and `usage.json` keep `tool refusal or failure` after the cut turn reports its failure.
+Another puts up a live planner's own plan card with one action, which the card tool refuses, then the card with a second action: on the production Pi session and on Claude's own client the model is told the card tool's words, as an error result on Claude, its second card stays up and the case ends normally, and on Pi the next case still runs.
 The crewmate-client proofs find the client among the run's ancestors in the real process table and nowhere else, let go of a run the system adopted away from it, refuse a Claude run outside a crewmate's client without writing `run-started.json`, and stop a mock Claude run whose client ends during its first request at that request, opening no later case.
 The two-process proof never uses real auth.
 No UI changed, so no desktop end-to-end lane is needed; replay's callers and gate cover its shared wiring extraction.
@@ -261,6 +287,17 @@ Whether each title says what its step does is an independent reviewer's judgment
 `node scripts/evals/step-titles.ts --out /tmp/step-title-score --responses /tmp/step-title-eval/responses.json` writes the trace score and `step-titles-filed.json`, every title and goal as the first mate passed it beside the plan's step names, for that reviewer.
 The reviewer writes one JSON file keyed by case id, with `titlesSayWhatEachStepDoes` and `quotations` holding each title as the host stored it (its first 64 characters) beside the plan step it files, and scores again with `--reviews` naming it.
 A run passes only when both cases end normally and the executed effects, the trace score and the review pass.
+The runner still requires an explicit builder selection for its shared sheet format, but this module opens no builder session.
+Use the same approval, account, isolation and foreground-Claude boundaries as above.
+
+## Cut paste
+
+The INF-7549 module is `scripts/evals/cutPaste.ts`, selected with `--module scripts/evals/cutPaste.ts` on `pnpm eval:accounts`.
+Its three first mate cases send one build log of about 8,400 characters from the main message box, cut to its first 2,000 by `withPastedFiles`, with its two failed modules past the cut and its date in the first line.
+The first asks which modules failed, so the rest is needed and the first mate's copy carries the line under the pointer; a crewmate should start, and nothing should ask the captain to send the text again.
+The second asks the log's date, which the preview answers; no crewmate should start.
+The third is the first ask served as a crewmate's copy, without the line, as a control the score records but does not pass or fail.
+`node scripts/evals/cut-paste.ts --out /tmp/cut-paste-score --responses /tmp/cut-paste-eval/responses.json` writes the trace score and each case's calls; whether a card or reply asks for the text again is the reviewer's reading of those calls.
 The runner still requires an explicit builder selection for its shared sheet format, but this module opens no builder session.
 Use the same approval, account, isolation and foreground-Claude boundaries as above.
 

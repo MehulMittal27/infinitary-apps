@@ -7,7 +7,6 @@ import {
   isStoryNote,
   mergeEffectOf,
 } from "@shared/cards";
-import type { ChangeReceipt } from "@shared/change";
 import { readyPresentation } from "@shared/changePresentation";
 import { isRepairAssessment } from "@shared/checkRepair";
 import { waitingForMaintainers } from "@shared/contributions";
@@ -19,6 +18,7 @@ import {
   validationRevision,
   validationStateRevision,
 } from "@shared/liveValidation";
+import type { PlanChange } from "@shared/planParts";
 import { compareSemver } from "@shared/semver";
 import type { ServedWakeOrigin } from "@shared/servedFrame";
 import {
@@ -35,10 +35,9 @@ import { CrewPrograms, ProgramRunner } from "../program/programRunner";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { bindTools, type EmittedCardInput } from "../session/tools";
 import type { DuplicateResult } from "../storage/cardStore";
-import { currentChange, currentReceipt, mergingClose } from "../storage/changeProjection";
+import { currentChange, mergingClose } from "../storage/changeProjection";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { CompletionOffer, TaskRecord } from "../storage/taskRecords";
-import { startPlanSteps } from "../tasks/planSteps";
 import { carryOnWords } from "../tasks/recordActivity";
 import { TaskService } from "../tasks/taskService";
 import { type AskEnding, askEndingOf } from "./askEnding";
@@ -75,18 +74,21 @@ import { TaskIntake } from "./intake";
 import { IntegrationAsks } from "./integrationAsks";
 import { renderReviewBrief } from "./intentBrief";
 import { mergeHold, standingAuthorization } from "./mergeAuthorization";
+import { type PlanStartHost, remindUnfiledPlans, startApprovedPlan } from "./planStarts";
 import { publicationRepo } from "./publicationRepo";
 import { ReportIntake } from "./reportIntake";
 import type { WakeOpenReview } from "./reportWakes";
 import { RepositoryMoves } from "./repositoryMoves";
 import { RestartWatch } from "./restartWatch";
+import { storeFilesTree } from "./reviewCarry";
 import { Reviews } from "./reviews";
 import { reworkHold } from "./reworkHold";
 import { RuleNotes, type RuleNotesRules } from "./ruleNotes";
-import { type MergeBehind, SettleFacts } from "./settleCardFacts";
+import { type MergeBehind, SettleFacts, storyNoteMergeReceipt } from "./settleCardFacts";
 import { createSettleOwners, type SettleOwners } from "./settleOwners";
 import { contributionStatusLine, hasMergeLine, receiptMergedLine } from "./settleWords";
 import { CrewStarts } from "./starts";
+import { eventWatchGoneWake } from "./startWakes";
 import { TaskMoves } from "./taskMoves";
 import { TaskPlacement } from "./taskPlacement";
 import type { TypedWake } from "./wakes";
@@ -460,6 +462,7 @@ export class CrewSupervisor {
       clientJobStart: (taskId) => this.starts.clientJobStart(taskId),
       modelName: (model) => this.turns.modelName(model),
       beingUpdated: (deviceId) => this.updates.isUpdating(deviceId),
+      laneHeld: (taskId) => this.facts.laneHeld(taskId),
       clearSignInCard: (taskId) =>
         this.cards.hostCards.clearAuthDecisionCard(crewSignInCardId(taskId)),
       disposed: () => this.disposed,
@@ -645,6 +648,7 @@ export class CrewSupervisor {
       machineOf: (taskId) => this.facts.machineOf(taskId),
       validationHead: (record) => this.reportIntake.validationHead(record),
       keepOffer: (taskId, offers, offer) => this.keepOffer(taskId, offers, offer),
+      eventRefusal: (event) => this.holdRules.eventRefusal(event),
     });
     this.integrationAsks = new IntegrationAsks(options, {
       cards: this.cards,
@@ -727,14 +731,18 @@ export class CrewSupervisor {
     const serveability = serveabilityOf(options);
     this.holdRules = new HoldRules({
       tasks: options.tasks,
+      sweep: () => void this.watch.sweepGates(this.now()),
       endHold: (taskId, ruleId, events) => this.ladder.endHoldOnEvent(taskId, ruleId, events),
       endUpdateHold: (taskId, installed) =>
         this.ladder.endHoldOnEvent(taskId, undefined, installed),
+      unwatched: (task, waitsFor, watched) =>
+        this.hooks.notifyOp(eventWatchGoneWake(task, waitsFor, watched), "agent", task.id),
     });
     this.ladder = new IdleLadder({
       now: this.now,
       tasks: options.tasks,
       inbox: options.inbox,
+      batchOf: (repoId) => options.repos.get(repoId)?.batch,
       servesTurn: (taskId, now) => this.facts.servesTurn(taskId, now),
       runtime: (taskId) => this.tasks.get(taskId),
       hasRunningJobs: (taskId) =>
@@ -764,6 +772,7 @@ export class CrewSupervisor {
       heldOnItsLevel: (record) => this.starts.reasoning.heldOnItsLevel(record),
       wakeDeadGate: (record, dead) => this.starts.wakeDeadGate(record, dead),
       closeUnhandled: (taskId) => this.intake.closeUnhandled(taskId),
+      remindUnfiledPlans: () => this.remindUnfiledPlans(),
       completeContainers: () => this.intake.completeContainers(),
       broadcastCrewCounts: () => this.facts.broadcastCrewCounts(),
       putOff: (taskId) => this.cards.putOffs.witness(taskId),
@@ -787,6 +796,8 @@ export class CrewSupervisor {
       witnesses: (taskId, at) => this.ladder.witnesses(taskId, at),
       heldBy: (record) => this.ladder.heldBy(record),
       runtime: (taskId) => this.tasks.get(taskId),
+      putOffWait: (taskId) => this.cards.putOffs.postureOf(taskId),
+      outsideOwner: (record) => this.ladder.declaredOutside(record),
     });
     this.holdReadable = true;
     this.cards.recheckHeld("restart");
@@ -827,6 +838,7 @@ export class CrewSupervisor {
       // A direction revised or retired while the app was closed ends the
       // override that cited it now.
       this.directionsChanged();
+      this.holdRules.wakePathReady();
     });
   }
 
@@ -984,15 +996,35 @@ export class CrewSupervisor {
     });
   }
 
-  /**
-   * The first mate's start of an approved plan's steps for the captain
-   * (`startPlanSteps`); each step's card goes up at the end of the first
-   * mate's turn, once what it waits on is done.
-   */
-  startPlanSteps(planId: string): ReturnType<typeof startPlanSteps> {
-    const started = startPlanSteps(this.options.tasks, planId);
-    if ("steps" in started) this.cards.holdStepsForTurn(started.steps.map((step) => step.id));
-    return started;
+  /** The first mate's start_plan on an approved plan (`startApprovedPlan`). */
+  startPlan(
+    planId: string,
+    input: { changes?: PlanChange[]; careful?: string[] } = {},
+  ): ReturnType<typeof startApprovedPlan> {
+    return startApprovedPlan(this.planStarts(), planId, input);
+  }
+
+  remindUnfiledPlans(): void {
+    remindUnfiledPlans(this.planStarts());
+  }
+
+  private planStarts(): PlanStartHost {
+    return {
+      options: this.options,
+      cards: this.cards,
+      intake: this.intake,
+      pendingStarts: {
+        has: (taskId) => this.hostOps.pendingStarts.has(taskId),
+        forget: (taskId) => this.hostOps.forgetPendingStart(taskId),
+      },
+      notifyOp: (wake, origin, ref) => this.hooks.notifyOp(wake, origin, ref),
+      sweepGates: () => void this.watch.sweepGates(this.now()),
+      events: {
+        refusal: (event) => this.holdRules.eventRefusal(event),
+        watch: (taskId, event) => this.holdRules.watchStart(taskId, event),
+      },
+      now: () => this.now(),
+    };
   }
 
   declareStandaloneRequiredActions(input: EmittedCardInput, cardId: string): void {
@@ -1191,6 +1223,7 @@ export class CrewSupervisor {
           feed: false,
         },
       );
+      storeFilesTree(this.options.tasks, builder.id, facts.headSha, facts.filesTree);
     }
     // The scope set at commission holds for every turn (INF-401).
     const passedHead = review.delivery?.passedHead;
@@ -1250,7 +1283,7 @@ export class CrewSupervisor {
     )
       return false;
     if (!this.facts.taskAutonomy(record.id)) return false;
-    return mergeOf(record, card) === undefined;
+    return storyNoteMergeReceipt(record, card) === undefined;
   }
 
   /** The close each closed task recorded, by task and close time (`mergedLineOf`). */
@@ -1275,7 +1308,7 @@ export class CrewSupervisor {
         record?.delivery?.contributionState?.state === "closed")
     )
       return contributionStatusLine(record);
-    const merge = record ? mergeOf(record, card) : undefined;
+    const merge = record ? storyNoteMergeReceipt(record, card) : undefined;
     if (!record || merge?.at == null) return undefined;
     // Only the close that merged adds to the line: a merge that kept its
     // task open still says so after a later close that merged nothing.
@@ -1500,6 +1533,8 @@ export class CrewSupervisor {
     machine: string,
     attach: boolean,
   ): ReturnType<NonNullable<PlacedHost["reopenModel"]>> {
+    // A part's named model now at premium without its program's ask opens no new conversation.
+    if (this.sessions.premiumWaitServed(taskId)) return Promise.resolve("wait");
     // Answered at once when nothing can have left, so a reopen that keeps
     // its model sends its open as soon as it would have without routing.
     if (!this.moves.mayRouteAgain(taskId)) return undefined;
@@ -1736,30 +1771,4 @@ export class CrewSupervisor {
       clearTimeout(timer),
     );
   }
-}
-
-/**
- * The merge a story note's line tells (INF-2678): its change's receipt once
- * it says merged. A close that merged tells every note. A merge that kept
- * the task open tells only notes made before it, and a local one only the
- * story version it landed (`landedHead`): a note made, or revised under
- * its id, for a later version waits for its own merge, and a later close
- * that merged nothing does not lend it the earlier merge's line. A local
- * merge let past its story's check names a version its story does not, so
- * its note shows at the close (INF-2678).
- */
-function mergeOf(record: TaskRecord, card: Card): ChangeReceipt | undefined {
-  const receipt = currentReceipt(record);
-  if (receipt?.outcome !== "merged") return undefined;
-  // The close that merged is the change's last merge: every note tells it.
-  if (TaskService.isClosed(record) && mergingClose(record.closedReason)) return receipt;
-  // A note made after this merge tells a later one; a note revised under
-  // its first id keeps its first time, so its story's version decides. A
-  // local merge names the version it landed; a pull request's later story
-  // needs a change of its own, so one merged past its story still tells it.
-  if (receipt.at !== null && receipt.at < card.createdAt) return undefined;
-  const story = record.delivery?.presentation?.revisions.at(-1)?.head;
-  const landed = record.delivery?.landedHead;
-  if (story && landed && story !== landed) return undefined;
-  return receipt;
 }

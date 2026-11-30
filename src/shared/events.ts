@@ -66,6 +66,8 @@ export type FmModelUsage = NonNullable<FmUsage["models"]>[number];
 export const cutOffSchema = z.object({
   class: z.enum(CUT_OFF_CLASSES),
   resetsAt: z.number().optional(),
+  /** The model a refusal for usage credits held, where the plan's allowance did not (`docs/quota.md`, "A hold on one model"). */
+  model: z.string().min(1).optional(),
 });
 
 /**
@@ -558,6 +560,12 @@ export const fmEventSchema = z.discriminatedUnion("type", [
     reviewOf: z.string().nullable().optional(),
     /** Actual task placement, not the project's current Runs on. */
     executionDeviceId: z.string().nullable().optional(),
+    /**
+     * A work task's project, so the crew stage grouped by project seats a
+     * starting crewmate before the board, pushed later, names it. Absent from
+     * an older core, and on a non-work row.
+     */
+    projectId: z.string().optional(),
     closedReason: z
       .enum([
         "landed",

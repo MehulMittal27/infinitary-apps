@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createReadStream, lstatSync } from "node:fs";
-import { Readable } from "node:stream";
+import { PassThrough, pipeline, Readable } from "node:stream";
 import { type ForgeKind, forgeOf } from "@shared/forge";
 import { CHANGE_REQUEST_HOSTS, changeHostOf, changeRequestKind } from "@shared/forgeKinds";
 import { softHoldWords } from "@shared/holds";
@@ -33,11 +33,13 @@ import {
   releaseFileIn,
   smallerPage,
 } from "../forge";
+import { fieldsRefusal, keepFields } from "../forge/answerFields";
 import { type ApiDialect, apiDialectAt, rawApiKind } from "../forge/api";
 import { guardApiWrite } from "../forge/apiWriteGuard";
 import { IntegrationOutcomeUnknown } from "../integrations";
 import type { StandingDirections } from "../knowledge/directions";
 import { ANSWER_WHOLE_MAX_CHARACTERS } from "../session/answerFiles";
+import { progressCounter } from "../session/requestLimit";
 import { storyLedgers } from "../storage/changeProjection";
 import type { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
@@ -350,8 +352,9 @@ export class GithubGatewayService {
 
   /**
    * The first mate's change through the same sign-ins (INF-1108): the
-   * integration's approval rule let it run - Always allowed, or the
-   * captain's click on its held call - so nothing here asks again. It has no
+   * integration let it run - its action Always allowed, a place Always
+   * allow here kept, or the captain's click on its held call - so nothing
+   * here asks again. It has no
    * task, so its calls count against the seat's own allowance; merges and
    * default-branch moves keep the merge card, and an outcome lost after the
    * request left is unknown, never sent again.
@@ -368,7 +371,7 @@ export class GithubGatewayService {
     );
   }
 
-  /** A panel's change, once its action's rule let it run, under the seat's own guards. */
+  /** A panel's change, once its action's rule, a kept place or a click let it run, under the seat's own guards. */
   writeAsPanel(panel: string, input: GithubWriteInput, host?: string): Promise<string> {
     return this.writeAs(`${PANEL_CALLS}${panel}`, input, host);
   }
@@ -434,6 +437,9 @@ export class GithubGatewayService {
   ): Promise<string> {
     const route = api.route(input.method ?? "GET", input.path);
     if (route.write) throw new ForgeError("refused", "github_read sends GET or HEAD only.");
+    const fields = input.fields;
+    const unreadable = fields && fieldsRefusal(fields);
+    if (unreadable) throw new ForgeError("refused", unreadable);
     let path = route.path;
     let served: number | undefined;
     const pageParam = api.pageParam ?? "per_page";
@@ -454,7 +460,7 @@ export class GithubGatewayService {
             : [
                 `The answer ${asked === null ? "at the default page size" : `at ${pageParam}=${asked}`} exceeds the ${limit}, so this is ${api.place}'s page at ${pageParam}=${served}; nextPath continues at that size.`,
               ];
-        const answer = render(response, api, paged);
+        const answer = render(response, api, paged, fields);
         if (most === undefined || answer.length <= most) return answer;
         held = new OversizedAnswer(answer.length, response.body || null);
       } catch (caught) {
@@ -1117,11 +1123,25 @@ export class GithubGatewayService {
     if (!api.upload) throw new ForgeError("refused", "This host does not take a release file.");
     this.fileUnchanged(located);
     if (!options.spent) this.spend(taskId, api);
+    const source =
+      located.size === 0
+        ? Readable.from([])
+        : createReadStream(located.path, { start: 0, end: located.size - 1 });
+    // Bytes read for the upload are a crewmate request's progress at the
+    // home's limit, whichever host takes them.
+    const counted = progressCounter();
     const file: ReleaseUpload = {
-      stream:
-        located.size === 0
-          ? Readable.from([])
-          : createReadStream(located.path, { start: 0, end: located.size - 1 }),
+      // pipeline carries a read error on to the upload.
+      stream: pipeline(
+        source,
+        new PassThrough({
+          transform(chunk, _encoding, done) {
+            counted();
+            done(null, chunk);
+          },
+        }),
+        () => undefined,
+      ),
       size: located.size,
       contentType: located.contentType,
       filename: located.filename,
@@ -1129,7 +1149,8 @@ export class GithubGatewayService {
     try {
       return await api.upload(route, file);
     } finally {
-      await closed(file.stream);
+      // The answer waits for the file itself to close, not only the stream it feeds.
+      await Promise.all([closed(file.stream), closed(source)]);
     }
   }
 
@@ -1503,8 +1524,18 @@ function closed(stream: Readable): Promise<void> {
   });
 }
 
-/** Status, ids and the bounded answer; a next page only as a path a read may reach. */
-function render(response: ForgeApiResponse, api: ForgeApi, said: string[] = []): string {
+/**
+ * Status, ids and the bounded answer; a next page only as a path a read may
+ * reach. A read that names `fields` gets only those of a successful answer's
+ * body; a refusal's body is the host's own words, kept whole so the caller
+ * learns why.
+ */
+function render(
+  response: ForgeApiResponse,
+  api: ForgeApi,
+  said: string[] = [],
+  fields?: readonly string[],
+): string {
   let body: unknown = response.body;
   if (response.body) {
     try {
@@ -1514,7 +1545,13 @@ function render(response: ForgeApiResponse, api: ForgeApi, said: string[] = []):
     }
   } else body = null;
   const removed = { links: false, fields: false };
-  const cleaned = stripCredentials(body, removed);
+  let cleaned = stripCredentials(body, removed);
+  let unmatched: string[] = [];
+  if (fields && response.status < 300) {
+    const kept = keepFields(cleaned, fields);
+    cleaned = kept.kept ?? null;
+    unmatched = kept.unmatched;
+  }
   const notes = [
     ...said,
     response.status === 404 ? "404 can also mean the sign-in cannot see the route." : undefined,
@@ -1526,6 +1563,8 @@ function render(response: ForgeApiResponse, api: ForgeApi, said: string[] = []):
     response.status === 429 ? "The hourly allowance is spent; retry later." : undefined,
     removed.links ? DOWNLOAD_TOKEN_NOTE : undefined,
     removed.fields ? CLONE_TOKEN_NOTE : undefined,
+    // i18n-exempt: a note in the gateway answer served to the crewmate
+    unmatched.length > 0 ? `Nothing in the answer matched ${unmatched.join(", ")}.` : undefined,
   ].filter((note) => note !== undefined);
   return JSON.stringify(
     {

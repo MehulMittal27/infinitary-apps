@@ -77,9 +77,10 @@ import {
   decisionsFor,
   legacyCardSnapshot,
   lookFor,
+  MERGE_CARD_FILES,
   pastCardFor,
-  THREAD_CHANNELS,
-  threadLinesFor,
+  SENT_PICTURES,
+  threadAnswerFor,
 } from "./cardCompatibility";
 import { type CatchUpWatch, describeCatchUp, watchCatchUp } from "./catchUpLog";
 import type {
@@ -762,6 +763,8 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         annotations: viewHas(hello, "card-annotations"),
         // An older desktop reads a card strictly; a phone ignores the field and draws no Save.
         files: hello.system === "ios" || viewHas(hello, "card-files"),
+        // An older desktop reads a card's file strictly; a phone ignores the origin.
+        fileOrigins: hello.system === "ios" || listsChange(hello.changes, MERGE_CARD_FILES),
         // A view without the command's mark, the phone included, gets the line without it.
         through: viewHas(hello, "from-the-command"),
         // An older desktop or phone reads answers strictly: a view gets the mark once its hello lists it.
@@ -772,6 +775,8 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         liveReads: hello.system === "ios" || listsChange(hello.changes, CARD_LIVE_READS),
         // An older view reads who answers as a closed set, or draws a plain field beside a masked one.
         answeredByCrewmate: listsChange(hello.changes, CARD_ANSWERED_BY_CREWMATE),
+        // An older desktop reads a thread line strictly; a phone gets the pictures once it lists them.
+        sent: listsChange(hello.changes, SENT_PICTURES),
       };
       client.sharedCards =
         hello.system === "ios" || readsSharedCards(hello.protocolVersion, hello.changes);
@@ -1001,20 +1006,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           value:
             channel === "inf:cards:list"
               ? legacyCardSnapshot(value, client.cardReads)
-              : THREAD_CHANNELS.has(channel) &&
-                  (!client.sharedCards ||
-                    !client.cardReads.annotations ||
-                    !client.cardReads.through ||
-                    !client.cardReads.skipped ||
-                    !client.cardReads.places)
-                ? threadLinesFor(value, {
-                    sharing: client.sharedCards,
-                    annotations: client.cardReads.annotations,
-                    through: client.cardReads.through,
-                    skipped: client.cardReads.skipped,
-                    places: client.cardReads.places,
-                  })
-                : value,
+              : threadAnswerFor(channel, value, client.cardReads, client.sharedCards),
         });
       } catch (error) {
         reply({ ok: false, error: error instanceof Error ? error.message : String(error) });
@@ -1055,11 +1047,13 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           ended: false,
           annotations: false,
           files: false,
+          fileOrigins: false,
           through: false,
           skipped: false,
           places: false,
           liveReads: false,
           answeredByCrewmate: false,
+          sent: false,
         },
         sharedCards: false,
         actionReads: {
@@ -1568,9 +1562,15 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
     return started;
   }
 
-  /** More than `maxBufferedBytes` waits to reach it, here and in the socket. */
+  /**
+   * More than `maxBufferedBytes` waits to reach it, here and in the socket. The
+   * one order in the outbox counts for at most the half pacing leaves it: it may
+   * be a whole frame, past the limit, as the personal set is.
+   */
   function behind(client: Client): boolean {
-    return client.ws.bufferedAmount + client.out.waiting > maxBufferedBytes;
+    const order = client.out.waitingOrder;
+    const room = Math.min(order, maxBufferedBytes - pacing.aheadBytes);
+    return client.ws.bufferedAmount + client.out.waiting - order + room > maxBufferedBytes;
   }
 
   function cut(client: Client, code: number, reason: string) {
@@ -1708,7 +1708,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
             cut(client, CONNECTION_CLOSE.behind, "behind");
             return;
           }
-          client.out.send(text, (error) => {
+          client.out.sendOrder(text, (error) => {
             if (!error || !client.asked.has(id)) return;
             client.asked.delete(id);
             reject(new DeviceOutOfReachError());

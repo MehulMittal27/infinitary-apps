@@ -147,6 +147,11 @@ Each is low, medium or high, and the shape grows toward the higher ones.
 Rest on a dot to read the crewmate's reason.
 There is no overall score.
 
+**Files to save.**
+A change can bring files for you to keep, such as a document it edits or a picture made from it.
+Each has a row with **Save**, and nothing reaches your computer until you press it.
+A file in the change comes from the version on offer, and the row says when a file was made from an earlier version.
+
 **The buttons.**
 **Merge the pull request** merges it, **Review carefully** asks for an independent review first, and **Discard** drops the work.
 See [Your first task](/your-first-task/) for what each button does while the checks run or after they fail.
@@ -157,6 +162,7 @@ Sometimes a change needs something after it merges that only you can do, such as
 The merge card then lists it at the top, under "After merging, you need to…", with what happens if you wait.
 A plan can need such a step too, such as a purchase or a request in your name.
 Its card lists it at the top, under "Steps only you can do", and once you approve the plan, the parts that need the step wait for it.
+Under it, a plan split into parts shows "When each part and step starts": when each part starts, such as when you approve the plan or once an earlier part merges, and when each step's card asks you.
 A step's card comes only once the crew has finished the work the step needs.
 
 After you merge the change or approve the plan, each of these comes back as a card of its own.

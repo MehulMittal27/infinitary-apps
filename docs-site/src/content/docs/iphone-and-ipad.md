@@ -30,6 +30,14 @@ If the camera is not allowed, paste the link instead.
 Your phone and your computer need to share a network: the same Wi-Fi, or the same private network when you are away.
 Only join your own computer.
 
+## Look around a sample
+
+Without a computer to join yet, tap **Look around a sample** under the three ways in.
+It opens a made-up computer with a few cards, tasks and Activity, so you can answer a card and send a message.
+Everything stays on your phone, and a message gets one reply saying so.
+To go back, tap **Leave the sample** under the top bar, or in Settings → **Your computer**.
+The first screen also links **Get Infinitary for your computer**, since the phone app works with Infinitary on your computer.
+
 ## More than one computer
 
 Your phone can keep more than one computer, such as one at home and one at work, and shows one at a time.
@@ -81,6 +89,36 @@ It also returns when the window widens enough.
 The message box sits at the foot of **Home**.
 Type, or use your keyboard's own dictation, and attach photos from your library.
 Your last messages and your first mate's replies show above the box.
+
+## Infinitary on your Home Screen
+
+Add Infinitary's widget to see what waits on you without opening the app.
+Touch and hold an empty spot on your Home Screen, tap **Edit**, then **Add Widget**, and choose **Infinitary** in the small, medium or large size.
+
+- The widget counts the tasks waiting on you and the tasks working on the computer your phone shows, across all its projects, and names the newest waiting cards and working tasks.
+- Tap a card to open it on **Home**, or a working task to open its record in **Tasks**.
+  The small widget opens its first card.
+- The large widget has the message box: tap it to open **Home** ready to type.
+- With no card waiting, the widget shows your first mate.
+
+The widget shows what Infinitary last saw, with the time it saw it, in your phone's own theme.
+It updates while Infinitary is open on your phone; while Infinitary is closed, it updates each time your computer sends a card's notification or clears one.
+Card and task names show while your phone is unlocked.
+When you leave or forget the computer shown, the widget clears and asks you to open Infinitary.
+
+## Shortcuts and Siri
+
+Infinitary adds three actions to the Shortcuts app, which you can also run from Siri or Spotlight.
+
+- **Message your first mate** sends one message to the first mate on the computer your phone shows, without opening Infinitary.
+  It says it sent only once your computer has the message; if your computer stays out of reach for 15 seconds, it says nothing was sent and does not try again.
+- **Check what's waiting** says how many tasks wait on you and how many are working, names the waiting cards, and shows the medium widget.
+  If your computer is out of reach, it answers with what Infinitary last saw and when.
+  In a shortcut, it hands the counts and the waiting cards to the next action.
+- **Open a waiting card** opens Infinitary on the first waiting card, or on one you pick.
+
+When your phone is locked, each action asks for Face ID or your passcode first.
+No action answers a card or changes your work.
 
 ## Settings on the phone
 

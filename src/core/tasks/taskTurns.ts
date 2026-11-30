@@ -14,6 +14,7 @@ import { withoutOutsideWords } from "../storage/outsideDataScrub";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type { AppUpdateWait, TaskActivity, TaskRecord } from "../storage/taskRecords";
 import { conversationOf, type TaskSession } from "../storage/taskSessionStore";
+import { eventStartWait } from "./queueWait";
 import type { RelayedWords } from "./taskOrigin";
 import type { TaskService } from "./taskService";
 import type { TaskWriter } from "./taskWriter";
@@ -114,6 +115,7 @@ export function boundedRecoveryOf(declared: ReportDeclaration | undefined): {
         ...(wait.end ? { end: short(wait.end) } : {}),
         observation: short(wait.observation),
         cheapestWay: short(wait.cheapestWay),
+        ...(wait.outside ? { outside: true } : {}),
       }
     : undefined;
   const ways: KeptRecoveryWay[] = [];
@@ -257,6 +259,13 @@ export class TaskTurns {
     if (inboxIds.length === 0) return false;
     const nudged = new Set(this.writer.events.ladderSteerRows(id));
     return inboxIds.every((row) => nudged.has(row));
+  }
+
+  /** Which of these inbox rows carry steers the lane kept for the task's next turn, not yet named delivered. */
+  queuedSteersAmong(id: string, inboxIds: readonly number[]): number[] {
+    if (inboxIds.length === 0) return [];
+    const queued = new Set(this.writer.events.queuedSteerRows(id));
+    return inboxIds.filter((row) => queued.has(row));
   }
 
   /** The resume pointer and its conversation association commit together. */
@@ -435,6 +444,26 @@ export class TaskTurns {
       const name = record.key || record.id;
       const at = this.writer.now();
       if (hold === null) {
+        // An unstarted part's wait for its outside event lifts the same way; its rule goes with it.
+        const event = eventStartWait(record);
+        if (event) {
+          this.writer.patch(id, { gate: null, updatedAt: at });
+          this.writer.addEvent({
+            taskId: id,
+            at,
+            actor: "firstmate",
+            kind: "status",
+            // i18n-exempt: an English timeline note, as a hold's own lines are
+            text: `Its start no longer waits for ${event}`,
+            data: { gate: null },
+            feed: false,
+          });
+          return {
+            ok: true as const,
+            // i18n-exempt: a tool answer served to the first mate, not shown to a person
+            text: `Lifted ${name}'s wait for ${event}; it starts once its other waits clear.`,
+          };
+        }
         if (record.status !== "active" || record.gate?.kind !== "at-time")
           return { ok: false as const, text: `${name} is not held; nothing changed.` };
         this.writer.patch(id, { gate: null, updatedAt: at });
@@ -630,6 +659,9 @@ export class TaskTurns {
         ...(input.panel ? { panel: input.panel } : {}),
         // The span stands only on the text it was measured on.
         ...(input.words && text === input.text ? { words: input.words } : {}),
+        ...(input.actor === "captain" && input.pictures?.length
+          ? { pictures: input.pictures }
+          : {}),
       };
       return this.writer.addEvent({
         taskId: id,
