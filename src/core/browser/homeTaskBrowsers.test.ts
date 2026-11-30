@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
 import type { AxiChannel } from "../axi/channel";
+import { HomeBrowsers, PlacedBrowsers } from "../placed/placedBrowsers";
+import { browserSlotWords } from "../prompts/browserSlot";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import type { TaskChange } from "../tasks/taskWriter";
 import { openTaskChannel } from "./homeTaskBrowsers";
+import type { PrivateSites } from "./privateSites";
 import { TASK_BROWSER_IDLE_MS } from "./taskBrowsers";
 
 /**
@@ -221,5 +224,31 @@ describe("a closed task's browser", () => {
     page.release();
     expect((await pending).ok).toBe(true);
     expect(h.browsers.isOpen("t7")).toBe(true);
+  });
+});
+
+// The captain's ask that each computer keep its own wait list: only the computer
+// that holds a slot can say whether it still does.
+describe("input leaving this Mac for a task's model", () => {
+  it("is left as sent for a task on another computer, and checked here for one of this Mac's", () => {
+    const there = new PlacedBrowsers({
+      devices: {
+        ask: async () => undefined,
+        onWorkDevice: () => () => {},
+        version: () => undefined,
+      },
+      deviceOf: (taskId) => (taskId === "t-there" ? "work" : undefined),
+      nameOf: () => "Work computer",
+      note: () => {},
+      onChange: () => {},
+      onReturned: () => {},
+      log: () => {},
+    });
+    const home = new HomeBrowsers(harness().browsers, there, {} as PrivateSites);
+    const held = browserSlotWords({ held: true, offer: "browser-slot:run-1:t-there:1" });
+    expect(home.currentInput("t-there", held)).toBe(held);
+    expect(home.currentInput("t-here", held)).toContain(
+      browserSlotWords({ held: false, ended: true }),
+    );
   });
 });

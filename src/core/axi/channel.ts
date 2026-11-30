@@ -480,17 +480,24 @@ export class AxiChannel {
       typeof key === "string" && /^[0-9a-f]{64}$/.test(key)
         ? this.byDigest.get(digestOf(key))
         : undefined;
-    if (!grant) {
-      request.resume();
+    const noTask = () =>
       answer(
         failed(
           "This shell's key names no task this app is running: run the command in your task's own shell.",
           "NO_CHANNEL",
         ),
       );
+    if (!grant) {
+      request.resume();
+      noTask();
       return;
     }
     const body = await this.readBody(request);
+    // Revoked while its arguments arrived: nothing of the command runs.
+    if (this.byDigest.get(grant.digest) !== grant) {
+      noTask();
+      return;
+    }
     if (body === undefined) {
       answer(failed("The command's arguments are too long.", "VALIDATION_ERROR", 2));
       return;
@@ -1079,7 +1086,8 @@ export class AxiChannel {
   ): Promise<ChannelAnswer> {
     const browser = grant.tools.browser;
     const op = message.op as BrowserOp;
-    if (!browser || !OPS.has(op)) {
+    // A command's process calls after its dispatch, by when its task may have closed.
+    if (!browser || !OPS.has(op) || this.grants.get(grant.taskId) !== grant) {
       return { text: "This task has no browser.", refused: "refused" };
     }
     const asked = (message.input ?? {}) as { start?: object };

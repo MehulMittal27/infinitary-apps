@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
+import { browserSlotWords } from "../prompts/browserSlot";
 import { keptPagesIn } from "./keptPages";
 import type { ProjectServer } from "./projectServer";
 import { SLOT_HOLD_MS } from "./slotLine";
@@ -43,8 +44,7 @@ const woken = (h: Harness) => h.slots.map((wake) => wake.taskId);
 
 describe("a refused open waits in line", () => {
   it("is told it is in line, and is woken once, by name, when a browser stops", async () => {
-    const now = 1_000_000;
-    const h = await full({ now: () => now });
+    const h = await full();
     const refusal = await open(h, "t5");
     expect(refusal.refused).toBe("refused");
     expect(refusal.text).toBe(
@@ -53,10 +53,7 @@ describe("a refused open waits in line", () => {
     expect(h.slots).toEqual([]);
     await stop(h, "t1");
     expect(h.slots).toEqual([
-      {
-        taskId: "t5",
-        slot: { held: true, once: "browser-slot:run-1:t5:1", until: now + SLOT_HOLD_MS },
-      },
+      { taskId: "t5", slot: { held: true, once: "browser-slot:run-1:t5:1" } },
     ]);
     // A second free slot is no news to a task that already holds one.
     await stop(h, "t2");
@@ -344,24 +341,132 @@ describe('the wait list after a restart (docs/task-browser.md, "After a restart"
     expect(woken(after).slice(6)).toEqual(["t8", "t10", "t1"]);
   });
 
-  // `browser-slot-wake.md`: a wake an older home was never sent costs its task nothing.
-  it("owes a keeps-place wake no home took to the next one that takes it", async () => {
+  // `browser-slot-wake.md`: a wake that never left costs its task nothing.
+  it("owes a keeps-place wake it could not send, and sends it once", async () => {
     const folders = scratchDir("infinitary-browser-line-");
     const kept = keptPagesIn((task) => join(folders, task));
     kept.setWaiting("t5", 1);
     kept.setWaiting("t6", 2);
-    const h = harness({ keptPages: kept, session: "run-2", max: 1 });
+    let reachable = false;
+    const h = harness({
+      keptPages: kept,
+      session: "run-2",
+      max: 1,
+      slotReachable: () => reachable,
+    });
     h.browsers.resumeWaiting(["t5", "t6"]);
-    const refused = h.slots.find((wake) => wake.taskId === "t6");
-    if (!refused) throw new Error("t6 was never told it keeps its place");
-    h.browsers.slotUnheard("t6", refused.slot);
-    h.browsers.resumeWaiting(["t5", "t6"]);
-    h.browsers.resumeWaiting(["t5", "t6"]);
+    expect(h.slots).toEqual([]);
+    reachable = true;
+    h.browsers.reconsiderWaiting();
+    h.browsers.reconsiderWaiting();
     expect(h.slots.map((wake) => [wake.taskId, wake.slot.held])).toEqual([
       ["t5", true],
       ["t6", false],
-      ["t6", false],
     ]);
+  });
+});
+
+// The captain's ask that a task that closes leave the line: Open again, overtaken
+// by the close while it reads the private sites list, must take nothing after it.
+describe("an Open again its task's close overtakes", () => {
+  it("takes no slot and starts no browser", async () => {
+    let hold = false;
+    let release = () => {};
+    const h = await full({
+      privateSites: async () => {
+        if (hold) await new Promise<void>((resolve) => (release = resolve));
+        return [];
+      },
+    });
+    h.browsers.stopByCaptain("t1");
+    hold = true;
+    const reopened = h.browsers.reopen("t1");
+    await flush();
+    h.browsers.closeTask("t1");
+    const started = h.pages.length;
+    release();
+    expect(await reopened).toEqual({ ok: false, text: "This task has no browser to open again." });
+    expect(h.pages).toHaveLength(started);
+  });
+});
+
+// The captain's ask that a woken task's slot be held 5 minutes, and that the
+// next be woken when it does not open: a hold with no wake sent has not begun.
+describe("a hold whose wake cannot be sent yet", () => {
+  async function away() {
+    const home = { reachable: true };
+    const h = await full({ slotReachable: () => home.reachable });
+    await open(h, "t5");
+    await open(h, "t6");
+    home.reachable = false;
+    await stop(h, "t1");
+    return { h, home };
+  }
+
+  it("keeps the slot and the turn past 5 minutes, and starts them with the one wake", async () => {
+    const { h, home } = await away();
+    h.fire(SLOT_HOLD_MS);
+    expect(h.slots).toEqual([]);
+    expect(h.browsers.isWaiting("t5")).toBe(true);
+    expect((await open(h, "t7")).refused).toBe("refused");
+    home.reachable = true;
+    h.browsers.reconsiderWaiting();
+    h.browsers.reconsiderWaiting();
+    expect(woken(h)).toEqual(["t5"]);
+    h.fire(SLOT_HOLD_MS);
+    expect(woken(h)).toEqual(["t5", "t6"]);
+  });
+
+  it("keeps no other task out once no home takes wakes at all", async () => {
+    const home = { reachable: true, wakes: true };
+    const h = await full({
+      slotReachable: () => home.reachable,
+      slotWakes: () => home.wakes,
+    });
+    await open(h, "t5");
+    home.reachable = false;
+    await stop(h, "t1");
+    home.wakes = false;
+    expect((await open(h, "t7")).text).toContain("Opened");
+  });
+});
+
+// The captain's ask that the held slot expire after 5 minutes: words still on
+// their way to a model must not offer a slot that is gone.
+describe("what reaches a model after the hold", () => {
+  const held = browserSlotWords({ held: true });
+  const ended = browserSlotWords({ held: false, ended: true });
+
+  it("never treats an earlier offer as current when the task has a newer hold", async () => {
+    const h = await full();
+    await open(h, "t5");
+    await stop(h, "t1");
+    const earlier = h.slots[0]?.slot;
+    if (!earlier) throw new Error("No first offer was sent.");
+    const replay = browserSlotWords({ ...earlier, offer: earlier.once });
+    expect((await h.browsers.reopen("t1")).ok).toBe(true);
+    await stop(h, "t1");
+    expect(h.slots).toHaveLength(2);
+    expect(h.browsers.currentInput("t5", replay)).toContain(ended);
+    expect(h.browsers.currentInput("t5", replay)).not.toContain(held);
+  });
+
+  it("offers the slot while it is held, and says it ended once the clock passes it", async () => {
+    let now = 1_000;
+    const h = await full({ now: () => now });
+    await open(h, "t5");
+    await stop(h, "t1");
+    const slot = h.slots[0]?.slot;
+    if (!slot) throw new Error("No slot was offered.");
+    const input = `Before.\n\n${browserSlotWords({ ...slot, offer: slot.once })}\n\nAfter.`;
+    now += SLOT_HOLD_MS - 1;
+    expect(h.browsers.currentInput("t5", input)).toBe(input);
+    // The computer slept: its clock is past the hold and the timer has not fired.
+    now += 1;
+    expect(h.browsers.currentInput("t5", input)).toContain(ended);
+    expect(h.browsers.currentInput("t5", input)).not.toContain(held);
+    expect(h.browsers.currentInput("t6", input)).toContain(ended);
+    expect(h.browsers.currentInput("t6", `A literal quote: ${held}`)).toBe(`A literal quote: ${held}`);
   });
 });
 

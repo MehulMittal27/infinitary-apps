@@ -31,6 +31,7 @@ import {
   type HostPopup,
 } from "../host";
 import { hideKeys } from "../keyFormats";
+import { currentSlotWords } from "../prompts/browserSlot";
 import {
   addressOf,
   type Browser,
@@ -72,7 +73,7 @@ import type { ProjectServer } from "./projectServer";
 import { isPageNoise } from "./reading";
 import { SavedSignInGrants } from "./savedSignInGrants";
 import { SiteAsks } from "./siteAsks";
-import { type BrowserSlot, SlotLine } from "./slotLine";
+import { SlotLine } from "./slotLine";
 import type {
   BrowserFrameSink,
   CrewmateBrowser,
@@ -289,6 +290,7 @@ export class TaskBrowsers {
       wake: options.onSlot,
       ended: options.onSlotEnded,
       wakes: options.slotWakes,
+      reachable: options.slotReachable,
     });
     // The core exists before its owners; they read each other through it once built.
     const core: BrowsersCore = {
@@ -370,9 +372,14 @@ export class TaskBrowsers {
     this.slots.resume(taskIds);
   }
 
-  /** That wake reached no home that takes it; the task keeps its place. */
-  slotUnheard(taskId: string, slot: BrowserSlot): void {
-    this.slots.unheard(taskId, slot);
+  /** Wakes reach their tasks again: whatever the line still owes them goes. */
+  reconsiderWaiting(): void {
+    this.slots.reconsider();
+  }
+
+  /** Input about to reach the task's model: a slot offered in it is offered only while held. */
+  currentInput(taskId: string, text: string): string {
+    return currentSlotWords(text, (offer) => this.slots.holds(taskId, offer));
   }
 
   /** The task runs on another computer now, which keeps a line of its own. */
@@ -1636,6 +1643,13 @@ export class TaskBrowsers {
       server?.close();
       return { ok: false, text: check.reason };
     }
+    const captains = Boolean(server && served?.captains);
+    // A close overtook the server or the site list: it takes no slot. A page
+    // the captain's own click opened outlives that, until the task's removal.
+    if (captains ? this.removals.has(taskId) : closedSince()) {
+      server?.close();
+      return { ok: false, text: "This task has no browser to open again." };
+    }
     const slot = this.slots.take(taskId, true);
     if (typeof slot === "string") {
       server?.close();
@@ -1650,7 +1664,7 @@ export class TaskBrowsers {
       check.url.href,
       `you opened its browser again at ${check.url.origin}`,
       // A browser his own click started opens again as his.
-      { captains: Boolean(server && served?.captains), slot, closedSince },
+      { captains, slot, closedSince },
     );
     if (!browser) {
       server?.close();

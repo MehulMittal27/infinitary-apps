@@ -97,6 +97,8 @@ export type ComputerBrowsersOptions = {
   signInsDir?: string;
   /** The contract changes the home listed, read when a browser has news only a newer home hears. */
   homeChanges?: () => readonly string[] | null;
+  /** Whether a request asked now leaves this computer at once; yes when absent. */
+  homeConnected?: () => boolean;
   log: (line: string) => void;
 };
 
@@ -124,6 +126,8 @@ export class ComputerBrowsers {
   /** A picture being sent per task, and the newest one that came meanwhile. */
   private readonly sending = new Map<string, { next?: HostBrowserFrame }>();
   private closed = false;
+  /** Whether the line the last run kept here has been read back. */
+  private restored = false;
   /** Each wake still on its way to the home, by its name, to withdraw it from. */
   private readonly slotAsks = new Map<string, AbortController>();
   readonly browsers: TaskBrowsers;
@@ -172,6 +176,7 @@ export class ComputerBrowsers {
         this.event(task, { kind: "slot-ended", once });
       },
       slotWakes: () => listsChange(options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE),
+      slotReachable: () => options.homeConnected?.() !== false,
       // A stopped page is kept in its task's folder here, beside its stops.
       // A page's saved start beside it, run here when nothing answers there.
       ...(options.taskFolder
@@ -255,13 +260,19 @@ export class ComputerBrowsers {
   }
 
   /**
-   * The home answered. Each time one that wakes waiting tasks does, the line
-   * moves on: those the last run left in line here are woken, as every browser
-   * went with it, and so is a task whose turn came while no such home heard it.
+   * The home answered. The first time one that wakes waiting tasks does,
+   * those the last run left in line here are woken, as every browser went with
+   * it. Each later time sends what the line still owes: a task whose turn came
+   * while no such home could be sent it.
    */
   homeReached(): void {
     if (this.closed) return;
     if (!listsChange(this.options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE)) return;
+    if (this.restored) {
+      this.browsers.reconsiderWaiting();
+      return;
+    }
+    this.restored = true;
     this.browsers.resumeWaiting(this.options.heldTasks?.() ?? []);
   }
 
@@ -486,14 +497,6 @@ export class ComputerBrowsers {
       )
       .catch((error: unknown) => {
         if (signal?.aborted) return;
-        // Refused unsent by a home without the change: the line takes the turn back.
-        if (
-          event.kind === "slot" &&
-          !listsChange(this.options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE)
-        ) {
-          const { kind: _kind, ...slot } = event;
-          this.browsers.slotUnheard(task, slot);
-        }
         this.options.log(`a browser's ${event.kind} did not reach the home: ${messageOf(error)}`);
       });
   }
@@ -502,7 +505,7 @@ export class ComputerBrowsers {
 type BrowserOrderEvent =
   | { kind: "note"; text: string }
   | { kind: "returned"; site: string; after?: string; saved?: true; once: string }
-  | { kind: "slot"; held: boolean; once: string; until?: number }
+  | { kind: "slot"; held: boolean; once: string }
   | { kind: "slot-ended"; once: string }
   | {
       kind: "unanswered";

@@ -300,6 +300,8 @@ export class CrewTurns {
         if (!task.turn.pause) task.turn.hold({});
         throw new StoppedBeforeStartError();
       }
+      // Asked last, after everything this input waited on.
+      served = this.core.options.browsers?.currentInput?.(task.id, served) ?? served;
       // Held once the session reads this input (`heardDirections`).
       const conversation = task.session?.sessionId;
       if (directions && conversation)

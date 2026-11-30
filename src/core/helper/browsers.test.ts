@@ -3,11 +3,12 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import type { TaskBrowserFact } from "@shared/taskBrowser";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { FakePage, flush } from "../../../tests/helpers/taskBrowserStandIn";
 import { computerUnder } from "../../../tests/helpers/workComputerLine";
 import { keptPagesIn } from "../browser/keptPages";
+import { SLOT_HOLD_MS } from "../browser/slotLine";
 import type { PageUnanswered } from "../browser/taskBrowsers";
 import { PlacedBrowsers } from "../placed/placedBrowsers";
 import { ComputerBrowsers } from "./browsers";
@@ -198,7 +199,8 @@ describe('a work computer\'s wait list, woken from the home (docs/task-browser.m
     await flush();
     const offer = {
       task: "t5",
-      slot: { held: true, once: expect.stringContaining(":t5:"), until: expect.any(Number) },
+      // No reading of this computer's clock crosses: the home's may differ.
+      slot: { held: true, once: expect.stringContaining(":t5:") },
     };
     expect(first.woken).toEqual([offer]);
     first.computer.closeAll();
@@ -208,11 +210,42 @@ describe('a work computer\'s wait list, woken from the home (docs/task-browser.m
     second.computer.homeReached();
     await flush();
     expect(second.woken).toEqual([offer]);
+    // The line is read back once: a later welcome only moves on what is held here.
+    expect(second.reads.heldTasks).toBe(1);
     expect(second.woken[0]?.slot.once).not.toBe(first.woken[0]?.slot.once);
   });
 
-  // The captain's ask that a hold last 5 minutes, across a time the home is out of reach.
-  it("withdraws an unsent wake once its hold ends, and says that it ended", async () => {
+  // The captain's ask that a woken task's slot be held 5 minutes: a task
+  // never sent its wake has had no such 5 minutes to open in.
+  it("keeps the turn of a task whose slot freed while the home was away, past 5 minutes, then wakes it once", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      const h = await computerUnder(scratchDir("infinitary-work-line-"), () => [
+        "browser-slot-wake",
+      ]);
+      h.computer.homeReached();
+      for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
+      await h.open("t5");
+      h.away.down = true;
+      await h.computer.browsers.forTask("t1").close();
+      await vi.advanceTimersByTimeAsync(SLOT_HOLD_MS * 2);
+      expect(h.computer.browsers.isWaiting("t5")).toBe(true);
+      expect((await h.open("t6")).text).toContain("held for tasks ahead in line");
+      h.reach();
+      h.computer.homeReached();
+      h.computer.homeReached();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.woken).toEqual([
+        { task: "t5", slot: { held: true, once: expect.stringContaining(":t5:") } },
+      ]);
+      expect(h.ended).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // The captain's ask that a hold last 5 minutes, while its wake still waits on the home.
+  it("withdraws a wake still waiting on the home once its hold ends, and says that it ended", async () => {
     const h = await computerUnder(scratchDir("infinitary-work-line-"), () => ["browser-slot-wake"]);
     for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
     await h.open("t5");

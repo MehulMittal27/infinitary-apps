@@ -273,18 +273,11 @@ export class CardBrowserClicks {
     const record = tasks.get(taskId);
     if (!record || record.status === "done" || record.status === "dropped") return;
     if (this.core.options.inbox.woken(taskId, slot.once)) return;
-    // A hold that ran out on its way here, as from a computer that was out of reach.
-    if (slot.until !== undefined && slot.until <= this.core.now()) return;
     // The newest wake alone says where the task stands, after a restart too.
     this.endSlotWakes(taskId, { replaced: true });
     tasks.turns.endIdle(taskId);
     const wake: TypedWake = {
-      facts: {
-        kind: "browser-slot",
-        held: slot.held,
-        offer: slot.once,
-        ...(slot.until === undefined ? {} : { until: slot.until }),
-      },
+      facts: { kind: "browser-slot", held: slot.held, offer: slot.once },
       once: slot.once,
     };
     void this.core.steer.steerInternal(taskId, wake, SUPERVISOR_STEER).catch((caught: unknown) => {

@@ -28,8 +28,17 @@ export async function computerUnder(
 ) {
   const woken: { task: string; slot: BrowserSlot }[] = [];
   const ended: { task: string; once: string }[] = [];
-  /** While the home is away, each request waits here, as the link keeps it. */
-  const away: { held: boolean; waiting: (() => void)[] } = { held: false, waiting: [] };
+  /**
+   * While `held`, a request already asked waits for its answer, as the link
+   * keeps it; while `down`, this computer also knows it has no connection.
+   */
+  const away: { held: boolean; down: boolean; waiting: (() => void)[] } = {
+    held: false,
+    down: false,
+    waiting: [],
+  };
+  /** Each time the tasks held here were read from disk. */
+  const reads = { heldTasks: 0 };
   /** Each event sent, as the home read it off the wire. */
   const sent: string[] = [];
   const home = new PlacedBrowsers({
@@ -66,12 +75,16 @@ export async function computerUnder(
     keysDir: join(dir, "task-channel"),
     evidenceDir: (task) => join(folders, task, "evidence"),
     taskFolder: (task) => join(folders, task),
-    heldTasks: () => ["t1", "t2", "t3", "t4", "t5"],
+    heldTasks: () => {
+      reads.heldTasks += 1;
+      return ["t1", "t2", "t3", "t4", "t5"];
+    },
+    homeConnected: () => !away.down,
     tell: async () => undefined,
     // As HomeLink.ask does: held while the home is away, checked again at the send, withdrawable.
     ask: async (channel, args, signal, sends) => {
       if (channel !== "inf:work:browser-event") return;
-      if (away.held) await new Promise<void>((resolve) => away.waiting.push(resolve));
+      if (away.held || away.down) await new Promise<void>((resolve) => away.waiting.push(resolve));
       if (signal?.aborted) throw new Error("withdrawn");
       if (sends?.() === false) throw new Error("not taken");
       // What crosses the wire is what the published request admits.
@@ -87,7 +100,8 @@ export async function computerUnder(
     computer.browsers.forTask(task).navigate({ url: "http://localhost:5173/" });
   const reach = () => {
     away.held = false;
+    away.down = false;
     for (const waiting of away.waiting.splice(0)) waiting();
   };
-  return { computer, open, woken, ended, away, reach, sent };
+  return { computer, open, woken, ended, away, reach, sent, reads };
 }

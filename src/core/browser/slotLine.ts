@@ -21,14 +21,14 @@ export type BrowserSlot = {
   held: boolean;
   /** This wake's own name: the run, the task and how many this run has sent. */
   once: string;
-  /** With a held slot, when the hold ends (epoch ms): past it the wake is never delivered as an offer. */
-  until?: number;
 };
 
 type Place = {
   since: number;
   /** Ends the hold's clock; present while a slot is held for this task. */
   release?: (() => void) | undefined;
+  /** When the hold ends (epoch ms); unset while its wake, and so its clock, waits to be sent. */
+  deadline?: number | undefined;
   /** The name of the last wake sent for this place, while what it says still stands. */
   offer?: string | undefined;
   /** Its wake after a restart reached no home, so it is still owed one. */
@@ -48,8 +48,10 @@ export type SlotLineOptions = {
   wake?: ((taskId: string, slot: BrowserSlot) => void) | undefined;
   /** What a wake said no longer stands, so it must not be delivered as an offer. */
   ended?: ((taskId: string, once: string) => void) | undefined;
-  /** Whether a wake would arrive now; yes when absent. */
+  /** Whether wakes reach the tasks at all, now or once reached; yes when absent. */
   wakes?: (() => boolean) | undefined;
+  /** Whether a wake sent now would leave this computer; yes when absent. */
+  reachable?: (() => boolean) | undefined;
 };
 
 export class SlotLine {
@@ -124,42 +126,42 @@ export class SlotLine {
   }
 
   /**
-   * After a restart every browser is gone, so each of these tasks still in
-   * line is woken, in line order: those a slot can be held for are told
-   * so, the rest that they keep their place.
+   * Whether a slot is this task's now. Asked as input goes to its model, so it
+   * reads the clock too: a sleeping computer's timer fires late.
    */
-  resume(taskIds: readonly string[]): void {
-    if (!this.waking()) return;
-    const found = new Set<string>();
-    for (const taskId of taskIds) {
-      const since = this.kept(taskId);
-      if (since === undefined || this.places.has(taskId)) continue;
-      this.places.set(taskId, { since });
-      this.last = Math.max(this.last, since);
-      found.add(taskId);
-    }
-    this.settle();
-    for (const [taskId, place] of this.inOrder()) {
-      if ((found.has(taskId) || place.untold) && !place.release) this.send(taskId, place, false);
-    }
+  holds(taskId: string, offer: string): boolean {
+    const place = this.places.get(taskId);
+    if (!place?.release || place.offer !== offer) return false;
+    return place.deadline === undefined || this.options.now() < place.deadline;
   }
 
   /**
-   * The wake named `once` reached no home that takes it. The task keeps its
-   * place: a hold nobody heard of ends without costing it its turn, and a
-   * keeps-place wake is owed again.
+   * After a restart every browser is gone, so each of these tasks still in
+   * line is owed a wake, sent in line order: those a slot can be held for
+   * are told so, the rest that they keep their place.
    */
-  unheard(taskId: string, { held, once }: BrowserSlot): void {
-    const place = this.places.get(taskId);
-    if (place?.offer !== once) return;
-    place.offer = undefined;
-    if (held) {
-      place.release?.();
-      place.release = undefined;
-    } else {
-      place.untold = true;
+  resume(taskIds: readonly string[]): void {
+    if (!this.waking()) return;
+    for (const taskId of taskIds) {
+      const since = this.kept(taskId);
+      if (since === undefined || this.places.has(taskId)) continue;
+      this.places.set(taskId, { since, untold: true });
+      this.last = Math.max(this.last, since);
     }
+    this.reconsider();
+  }
+
+  /** Wakes reach their tasks again: free slots are held, and every wake still owed goes. */
+  reconsider(): void {
     this.settle();
+    if (!this.waking() || !this.reachable()) return;
+    for (const [taskId, place] of this.inOrder()) {
+      if (place.release) {
+        if (place.deadline === undefined) this.offer(taskId, place);
+      } else if (place.untold) {
+        this.send(taskId, place, false);
+      }
+    }
   }
 
   /**
@@ -190,9 +192,29 @@ export class SlotLine {
       );
       if (!next) return;
       const [taskId, place] = next;
-      place.release = this.options.timer(SLOT_HOLD_MS, () => this.leave(taskId));
-      this.send(taskId, place, true);
+      if (this.reachable()) {
+        this.offer(taskId, place);
+      } else {
+        // The slot is the task's already, so no newer one takes it; its five
+        // minutes start with the wake, which has not left yet.
+        this.retract(taskId, place);
+        place.release = () => {};
+      }
     }
+  }
+
+  /** Starts a hold's clock and sends the wake that offers it. */
+  private offer(taskId: string, place: Place): void {
+    this.release(place);
+    place.deadline = this.options.now() + SLOT_HOLD_MS;
+    place.release = this.options.timer(SLOT_HOLD_MS, () => this.leave(taskId));
+    this.send(taskId, place, true);
+  }
+
+  private release(place: Place): void {
+    place.release?.();
+    place.release = undefined;
+    place.deadline = undefined;
   }
 
   /**
@@ -201,10 +223,7 @@ export class SlotLine {
    */
   close(): void {
     this.closed = true;
-    for (const place of this.places.values()) {
-      place.release?.();
-      place.release = undefined;
-    }
+    for (const place of this.places.values()) this.release(place);
     this.eraseAgain();
   }
 
@@ -212,11 +231,14 @@ export class SlotLine {
     return !this.closed && this.options.wake !== undefined && this.options.wakes?.() !== false;
   }
 
+  private reachable(): boolean {
+    return this.options.reachable?.() !== false;
+  }
+
   /** Ends a hold, and with it what the wake that offered it said. */
   private unhold(taskId: string, place: Place): void {
     if (!place.release) return;
-    place.release();
-    place.release = undefined;
+    this.release(place);
     this.retract(taskId, place);
   }
 
@@ -233,8 +255,7 @@ export class SlotLine {
     const once = `browser-slot:${this.options.session}:${taskId}:${this.sent}`;
     place.offer = once;
     place.untold = false;
-    const until = held ? { until: this.options.now() + SLOT_HOLD_MS } : {};
-    this.options.wake?.(taskId, { held, once, ...until });
+    this.options.wake?.(taskId, { held, once });
   }
 
   private kept(taskId: string): number | undefined {
@@ -259,7 +280,10 @@ export class SlotLine {
   /** Held slots no browser has yet begun to fill. */
   private reserved(): number {
     let count = 0;
+    const waking = this.waking();
     for (const [taskId, place] of this.places) {
+      // With no home that takes wakes, one nobody was sent keeps no task out.
+      if (place.deadline === undefined && !waking) continue;
       if (place.release && !this.opening.includes(taskId)) count += 1;
     }
     return count;

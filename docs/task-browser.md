@@ -45,8 +45,16 @@ The refusal says the task is in line and will be woken when a browser frees and 
 Each time a slot frees, however its browser stopped, it is held for 5 minutes (`SLOT_HOLD_MS`) for the task first in line that holds none, and that task's crewmate is woken once with a `browser-slot` wake through its durable inbox, named for that hold (`browser-slot:<session>:<task>:<n>`).
 While it is held, another crewmate's open that would need it is refused and joins the list behind.
 A hold that runs out takes its task out of the list and passes the slot to the next; a later refused open joins at the end.
-What a wake said ends with its hold and with its task's place, and a wake that offers a slot carries when its hold ends (`until`, on the clock of the computer that holds it).
-The home never delivers an offer it has heard the end of, or one past its hold: it sends none as it hears it, and every claim of a crewmate's lane, a retry's too, first ends the offers past their hold (`InboxStore.endBrowserWakes`).
+What a wake said ends with its hold and with its task's place.
+Only the computer that holds a slot judges whether an offer of it still stands, as the input leaves for the task's model, after everything it waited on: a running turn, a review being prepared, or a replay to a computer that was out of reach.
+The rendered input keeps the offer's once-name in an `inf-browser-slot` marker until that handoff, so a newer hold never validates an older replay and ordinary quoted words are left alone.
+It asks its own wait list for that exact offer, which reads its own clock too (`SlotLine.holds`), keeps the marker so distinct offers have distinct input-read identities, and says in place of an ended offer that an earlier message no longer stands (`currentSlotWords`).
+For a task on this computer the home asks as it prompts or steers; on a computer that runs work, `SessionHost` asks as it hands over what the home sent, and reports that input back under the home's words.
+No clock reading crosses between computers.
+A hold's 5 minutes start with its wake: while a computer that runs work cannot send it, because it has no connection to its home, the slot and the task's turn are kept with no clock running and no wake made, and both go once the home answers.
+When the home that answers takes no wakes, such a reservation keeps no other task out.
+A wake that was sent is never made again under another name because its delivery is unknown; the link asks the home again under the same one.
+The home also never delivers an offer it has heard the end of: it sends none as it hears it (`InboxStore.endBrowserWakes`).
 Ending a wake deletes it if no turn has taken it.
 One a turn did take stays on the lane, so a failed delivery still carries that turn on, and from then says only that the earlier offer no longer stands.
 A task's newest wake replaces one still waiting.
@@ -814,7 +822,7 @@ The captain reads and drives it from the home as the captain does one here (`Pla
 - What that computer has the home do once - a line on the task's timeline, the crewmate's wake on a return - arrives as a work request that the conversation's ledger answers once (`inf:work:browser-event`, `docs/helper.md` "Holding a conversation").
   It keeps its own wait list ("Waiting for a free browser"), and a waiting task's wake arrives as the `slot` event; a wake whose words ended arrives as `slot-ended`; that computer keeps the list only for a home that lists the `browser-slot-wake` change, so with an older home a refused open says to try again later and promises no wake.
   Both events, and `unanswered`, are checked against the home's list as each connection sends them, so a request kept across a reconnect never reaches an older home (`HomeLink.ask`).
-  A `slot` refused unsent that way costs its task no turn: the line there keeps the task's place, and each later welcome from a home that lists the change holds it a slot or tells it of its place.
+  A turn that comes while it has no connection is held, unsent, for the next welcome from a home that lists the change ("Waiting for a free browser"); only the first such welcome of a run reads the kept line from disk.
   Its stopped pages are kept in each task's folder there, and a page nothing answers at is checked there; the crewmate's wake for it arrives as the `unanswered` event, which that computer sends only to a home that lists the `page-unanswered` change, so an older home wakes nobody.
 - That computer keeps its own signed-in sites, in its own kept profile and its own `WebSignIns`, and nothing of a sign-in crosses between computers (`kept-sign-ins`, `src/shared/contract-changes/`).
   A crewmate's sign-in request there reaches the home on its card with its mark (`signIn` on `browserHandoff`, `browser-sign-in-mark`), and the home's request card pause sends it back, so the captain's take opens that computer's kept profile; a home without the change drops the mark, and that sign-in ends with the browser.

@@ -177,11 +177,7 @@ export class PlacedBrowsers implements PlacedBrowserSink {
         });
         return;
       case "slot":
-        this.options.onSlot?.(task, {
-          held: event.held,
-          once: event.once,
-          ...(event.until === undefined ? {} : { until: event.until }),
-        });
+        this.options.onSlot?.(task, { held: event.held, once: event.once });
         return;
       case "slot-ended":
         this.options.onSlotEnded?.(task, event.once);
@@ -854,6 +850,14 @@ export class HomeBrowsers {
   /** The task no longer runs on this Mac, so it leaves this Mac's line. */
   leaveLine(taskId: string): void {
     this.local.leaveLine(taskId);
+  }
+
+  /**
+   * Input about to leave for the task's model. A computer that runs work
+   * holds its own slots and checks them as its model is handed the input.
+   */
+  currentInput(taskId: string, text: string): string {
+    return this.there.holds(taskId) ? text : this.local.currentInput(taskId, text);
   }
 
   /** A new run of this Mac's browsers: these tasks of its own that were in line are woken. */

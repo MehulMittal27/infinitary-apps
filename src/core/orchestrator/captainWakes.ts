@@ -225,8 +225,6 @@ export type CaptainFacts =
       held: boolean;
       /** The wake's own name, by which it is ended once its words no longer stand. */
       offer: string;
-      /** With a held slot, when the hold ends (epoch ms): past it the offer is never delivered. */
-      until?: number;
       /** The offer ended after a turn had taken it up, so what is delivered again says so instead. */
       ended?: true;
     }

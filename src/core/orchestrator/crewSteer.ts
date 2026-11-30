@@ -682,17 +682,19 @@ export class CrewSteer {
     ids: number[],
     images?: TurnImage[],
   ): Promise<void> {
-    const undo = task.turn.carrySteer(ids, text);
+    // What the session is handed is what its turn is matched by.
+    const words = this.core.options.browsers?.currentInput?.(task.id, text) ?? text;
+    const undo = task.turn.carrySteer(ids, words);
     const handed: UnreadSteer = {
-      sha: createHash("sha256").update(text).digest("hex"),
+      sha: createHash("sha256").update(words).digest("hex"),
       since: this.core.now(),
     };
     task.unreadSteers.push(handed);
     const order = laneOrder(ids);
     try {
-      if (images) await session.steer(text, images, order);
-      else if (order) await session.steer(text, undefined, order);
-      else await session.steer(text);
+      if (images) await session.steer(words, images, order);
+      else if (order) await session.steer(words, undefined, order);
+      else await session.steer(words);
     } catch (caught) {
       undo();
       task.unreadSteers = task.unreadSteers.filter((steer) => steer !== handed);

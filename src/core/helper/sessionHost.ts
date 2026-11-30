@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 import type { CutOff } from "@shared/authFailure";
@@ -135,6 +135,12 @@ export type SessionHostOptions = {
   /** Asks the home one work request; asked again after every drop until it answers. */
   ask: (channel: WorkInvokeChannel, args: unknown, signal?: AbortSignal) => Promise<unknown>;
   factories: Partial<SessionFactories>;
+  /**
+   * What the task's model is to be handed now, for words that can go stale
+   * between the home sending them and this computer handing them over
+   * (docs/task-browser.md, "Waiting for a free browser").
+   */
+  currentInput?: (task: string, text: string) => string;
   /** The binding the home described, resolved with this computer's own sign-ins. */
   bind: (binding: PlacedSpec["binding"]) => Promise<SessionBinding>;
   /**
@@ -268,12 +274,17 @@ const SECRET_ASK_HOW = contractChange("secret-ask-how");
 /** The provider's retries a crewmate's turn gets when the home names none. */
 const RETRIES = 2;
 
+/** The name a session's `input_read` knows an input by. */
+const textSha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
 type Flush = { seq: number; resolve: () => void; reject: (error: Error) => void };
 
 type Held = {
   readonly task: string;
   state: PlacedTaskState;
   session: ModelSession | null;
+  /** Each input handed to the model in other words, by those words' hash: the ones the home sent. */
+  reworded: Map<string, string>;
   /** Reopening the home’s side can enable the policy without interrupting this conversation. */
   speed: boolean;
   /**
@@ -702,7 +713,7 @@ export class SessionHost {
         // crewmate carries on by itself takes them too (INF-2603).
         if (!held.state.running && !session.isStreaming()) answer = { delivered: false };
         else {
-          await session.steer(steer.text, steer.images);
+          await session.steer(this.handOver(held, steer.text), steer.images);
           answer = { delivered: true };
         }
         break;
@@ -1020,7 +1031,12 @@ export class SessionHost {
               else this.keepClientTasks(held, event.tasks ?? []);
               return;
             }
-            this.record(held, event);
+            const sent =
+              event.type === "input_read" ? held.reworded.get(event.textSha256) : undefined;
+            this.record(
+              held,
+              sent === undefined ? event : { type: "input_read", textSha256: textSha256(sent) },
+            );
             // A turn its crewmate carries on by itself while the save holds stops too.
             if (event.type === "continuation_started") this.updates.carriedOn(held);
           },
@@ -1231,7 +1247,7 @@ export class SessionHost {
       this.ended(held, turn, "failed", new StoppedBeforeStartError().message, true);
       return { turn };
     }
-    held.turnOver = session.prompt(text, images).then(
+    held.turnOver = session.prompt(this.handOver(held, text), images).then(
       () => this.ended(held, turn, "done"),
       (error: unknown) =>
         this.ended(
@@ -1245,6 +1261,16 @@ export class SessionHost {
     return { turn };
   }
 
+  /**
+   * The words as the model takes them now. The home knows an input by the
+   * words it sent, so a changed one is reported back under those.
+   */
+  private handOver(held: Held, sent: string): string {
+    const handed = this.options.currentInput?.(held.task, sent) ?? sent;
+    if (handed !== sent) held.reworded.set(textSha256(handed), sent);
+    return handed;
+  }
+
   private ended(
     held: Held,
     turn: number,
@@ -1254,7 +1280,9 @@ export class SessionHost {
   ): void {
     // Closed, or this computer stopped, first: that turn already ended.
     if (held.state.running?.turn !== turn || !held.session) return;
-    const undelivered = held.session.takeUndeliveredSteers();
+    const undelivered = held.session
+      .takeUndeliveredSteers()
+      .map((words) => held.reworded.get(textSha256(words)) ?? words);
     held.state = { ...held.state, running: undefined };
     // The home told the crewmate why with this turn's prompt, so a home
     // that opens it again later hears of no move.
@@ -1523,6 +1551,7 @@ export class SessionHost {
       jobs: undefined,
       jobId: undefined,
       clientTasks: new Map(),
+      reworded: new Map(),
       // Marked by event number: the home names reads by the events it has taken.
       openReads: new OpenReads(this.now, () => held.state.seq),
       waits: new AbortController(),

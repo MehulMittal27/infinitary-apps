@@ -358,6 +358,10 @@ export function harness(
     probe?: TaskBrowsersOptions["probe"];
     /** This run's name, so a test can start the browsers again after a restart. */
     session?: string;
+    /** Whether a wake sent now would leave this computer; yes when absent. */
+    slotReachable?: TaskBrowsersOptions["slotReachable"];
+    /** Whether wakes reach the tasks at all; yes when absent. */
+    slotWakes?: TaskBrowsersOptions["slotWakes"];
     /** The pages' saved starts; none, so `--start` is refused, when absent. */
     starts?: TaskBrowsersOptions["starts"];
   } = {},
@@ -417,6 +421,8 @@ export function harness(
     probe: options.probe ?? (async () => "unknown"),
     ...(options.keptPages ? { kept: options.keptPages } : {}),
     ...(options.starts ? { starts: options.starts } : {}),
+    ...(options.slotReachable ? { slotReachable: options.slotReachable } : {}),
+    ...(options.slotWakes ? { slotWakes: options.slotWakes } : {}),
     ...(options.session ? { session: options.session } : {}),
     ...(options.max !== undefined ? { max: options.max } : {}),
     ...(options.signIns ? { signIns: options.signIns } : {}),

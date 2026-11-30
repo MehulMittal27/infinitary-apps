@@ -578,8 +578,6 @@ export class InboxStore {
     now = this.now(),
     options: { maxAttempts?: number; limit?: number } = {},
   ): InboxRow[] {
-    // Read as of this claim, so neither a first delivery nor a retry outlives a hold.
-    this.endBrowserWakes(recipient, { expiredAt: now });
     const rows = this.db
       .prepare(
         `SELECT * FROM inbox
@@ -599,16 +597,12 @@ export class InboxStore {
 
   /**
    * Ends browser wakes on a task's lane (docs/task-browser.md, "Waiting for a
-   * free browser"): the one offering `offer`, those past their hold at
-   * `expiredAt`, or with neither, every one. A row no turn ever took is
-   * deleted, and so is a waiting one a newer wake replaces. A row a turn took
-   * stays, since its retry is what carries that turn on, and from here says
-   * only that the offer ended.
+   * free browser"): the one offering `offer`, or with none, every one. A row
+   * no turn ever took is deleted, and so is a waiting one a newer wake
+   * replaces. A row a turn took stays, since its retry is what carries that
+   * turn on, and from here says only that the offer ended.
    */
-  endBrowserWakes(
-    recipient: string,
-    which: { offer?: string; expiredAt?: number; replaced?: boolean },
-  ): void {
+  endBrowserWakes(recipient: string, which: { offer?: string; replaced?: boolean }): void {
     const rows = this.db
       // i18n-exempt: SQL, never shown to a person
       .prepare("SELECT * FROM inbox WHERE recipient = ? AND payload LIKE '%\"browser-slot\"%'")
@@ -617,10 +611,6 @@ export class InboxStore {
       const { facts } = row;
       if (facts?.kind !== "browser-slot" || facts.ended) continue;
       if (which.offer !== undefined && facts.offer !== which.offer) continue;
-      const { expiredAt } = which;
-      if (expiredAt !== undefined && !(facts.until !== undefined && facts.until <= expiredAt)) {
-        continue;
-      }
       this.changed();
       if (row.deliveredAt === null && (which.replaced || row.lastAttemptAt === null)) {
         // i18n-exempt: SQL, never shown to a person

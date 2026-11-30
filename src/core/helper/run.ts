@@ -249,6 +249,7 @@ export type StartHelperOptions = {
     source?: import("../selfSource/resolve").SelfSourceReader;
     homeVersion?: () => string | null;
     homeChanges?: () => readonly string[] | null;
+    homeConnected?: () => boolean;
     /** Whether its crewmates' builds and tests stay below the UI: on the home's own Mac (`separateMac`). */
     belowUi: boolean;
   }) => Promise<Conversations>;
@@ -595,6 +596,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
           homeVersion: () => link.state().homeVersion,
           // The changes its home listed, which decide whether a report hands files on.
           homeChanges: () => link.state().homeChanges,
+          homeConnected: () => link.connection() !== null,
           belowUi: !separateMac(dataDir, options.interfaces),
         }),
       )

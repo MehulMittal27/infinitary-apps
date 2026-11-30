@@ -36,7 +36,14 @@ import { ProtectedSecrets } from "../secrets/protected";
 import { type Injection, SECRETS_COMMAND, SecretRequests } from "../secrets/requests";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { BROWSER_COMMANDS } from "./browserCommands";
-import { AxiChannel, SHELL_CAP_ENV, SHELL_STARTED_ENV, type TaskShell } from "./channel";
+import {
+  AXI_ADDRESS_ENV,
+  AxiChannel,
+  SHELL_CAP_ENV,
+  SHELL_STARTED_ENV,
+  type TaskShell,
+} from "./channel";
+import { AXI_KEY_HEADER } from "./protocol";
 
 /**
  * The task channel for real: the shell launcher in `resources/axi-bin`,
@@ -155,6 +162,66 @@ function shell(
 }
 
 describe("the task channel and the infinitary-browser-axi launcher", () => {
+  // The captain's ask that a task that closes leave the browser wait list: a command
+  // its closed task had on its way must open nothing and join nothing after it.
+  it("runs nothing of a command whose task was revoked while its arguments arrived", async () => {
+    const channel = await openChannel();
+    const mine = standIn("Mine");
+    const granted = channel.grant("task-a", { browser: mine });
+    const key = readFileSync(granted.env.INFINITARY_AXI_KEY as string, "utf8")
+      .trim()
+      .split(": ")[1] as string;
+    const address = granted.env[AXI_ADDRESS_ENV] as string;
+    const port = Number(address.split(":").at(-1));
+    const body = "tool=infinitary-browser-axi&arg=snapshot";
+    const answered = await new Promise<string>((done, fail) => {
+      const request = httpRequest(
+        {
+          host: "127.0.0.1",
+          port,
+          method: "POST",
+          path: "/run",
+          headers: {
+            host: address,
+            [AXI_KEY_HEADER]: key,
+            "content-length": String(body.length),
+            expect: "100-continue",
+          },
+          setHost: false,
+        },
+        (response) => {
+          let text = "";
+          response.on("data", (chunk: Buffer) => {
+            text += chunk.toString("utf8");
+          });
+          response.on("end", () => done(text));
+        },
+      );
+      request.on("error", fail);
+      // The server has taken the headers, key and all, and waits for the rest.
+      request.on("continue", () => {
+        setImmediate(() => {
+          channel.revoke("task-a");
+          request.end(body);
+        });
+      });
+    });
+    expect(answered).toContain("NO_CHANNEL");
+    expect(mine.calls).toEqual([]);
+  });
+
+  it("opens nothing for a command already running when its task was revoked", async () => {
+    const mine = standIn("Mine");
+    // The shell is told of the command as it is dispatched, before its process calls.
+    const channel: AxiChannel = await openChannel(undefined, () => channel.revoke("task-a"));
+    const granted = channel.grant("task-a", { browser: mine });
+    const opened = await shell(granted, ["open", "http://127.0.0.1:5555/"], {
+      INFINITARY_SHELL_ID: "shell-1",
+    });
+    expect(opened.stdout).toContain("This task has no browser.");
+    expect(mine.calls).toEqual([]);
+  });
+
   it("hands a saved start the folder its command's shell was in", async () => {
     const channel = await openChannel();
     const mine = standIn("Mine");

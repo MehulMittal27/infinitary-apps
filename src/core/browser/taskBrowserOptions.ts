@@ -66,8 +66,10 @@ export type TaskBrowsersOptions = {
    * the task left the line - so it must not be delivered as an offer.
    */
   onSlotEnded?: (taskId: string, once: string) => void;
-  /** Whether that wake would arrive now; yes when absent. */
+  /** Whether wakes reach the tasks at all, now or once reached; yes when absent. */
   slotWakes?: () => boolean;
+  /** Whether a wake sent now would leave this computer; yes when absent. */
+  slotReachable?: () => boolean;
   max?: number;
   idleMs?: number;
   /** Runs `fn` after `ms` and answers its cancel; injected so a test drives the clock. */

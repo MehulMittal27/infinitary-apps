@@ -25,11 +25,14 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { failTurn } from "../../../tests/helpers/idleLadderHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { harness as browserStandIn } from "../../../tests/helpers/taskBrowserStandIn";
 import { computerUnder } from "../../../tests/helpers/workComputerLine";
 import { recoverAtBoot } from "../bootRecovery";
 import { startWords } from "../browser/pageStartSteps";
+import type { BrowserSlot } from "../browser/taskBrowsers";
 import { BROWSER_SIGN_IN_STEP, EMIT_CARD_TOOL } from "../pi/cardTool";
 import { CREWMATE_BROWSER_LINE } from "../pi/piResources";
+import { browserSlotWords } from "../prompts/browserSlot";
 import { bindTool } from "../session/tools";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
@@ -89,6 +92,8 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
       /** Whether the browser uses a save its crewmate's word can mark. */
       marks?: boolean;
       grant?: () => Promise<{ ok: true } | { ok: false; text: string }>;
+      /** This Mac's own slot line, asked as input leaves for the model. */
+      currentInput?: (taskId: string, text: string) => string;
       /** The crewmate's backend, when a case needs one that takes no words mid-turn. */
       crewmate?: ReturnType<typeof fakeCrewmate>;
       /** A read-only check whose deliverable is an answer (INF-1317), not a booking. */
@@ -132,6 +137,7 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
         async (): Promise<{ ok: true } | { ok: false; text: string }> =>
           answers.grant ? answers.grant() : { ok: true },
       ),
+      ...(answers.currentInput ? { currentInput: answers.currentInput } : {}),
     };
     const h = setup(crewmate, {
       now: hostClock,
@@ -878,59 +884,77 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
   const endedWords = (offer: string) =>
     renderWake({ facts: { kind: "browser-slot", held: false, offer, ended: true } });
   const OFFER = "browser-slot:run-1:t5:1";
+  const HELD = browserSlotWords({ held: true });
+  const ENDED = browserSlotWords({ held: false, ended: true });
+
+  /**
+   * A crewmate on this Mac whose turn in a real browser wait list has come.
+   * The list's timer never fires and no end is passed on, so only the check
+   * made as input leaves for the model can know the hold is over.
+   */
+  async function offeredASlot(crewmate = fakeCrewmate()) {
+    const offered: BrowserSlot[] = [];
+    const line = browserStandIn({ max: 1, now: hostClock, session: "run-1" });
+    const ask = (task: string) =>
+      line.browsers.forTask(task).navigate({ url: "http://localhost:5173/" });
+    await ask("t1");
+    await ask("t5");
+    const h = await crewmateWithBrowser({
+      crewmate,
+      currentInput: (_taskId, text) => line.browsers.currentInput("t5", text),
+    });
+    await line.browsers.forTask("t1").close();
+    offered.push(...line.slots.map((wake) => wake.slot));
+    const offer = () => {
+      const [slot] = offered;
+      if (!slot) throw new Error("No slot was offered.");
+      h.supervisor.cardActions.browserSlot(h.taskId, slot);
+    };
+    return { h, offer };
+  }
 
   // The captain's ask that the wake expire after 5 minutes, whatever became of the word that it did.
-  it("never delivers an offer whose hold ran out while it waited unread, though its end is late", async () => {
-    const h = await crewmateWithBrowser({ crewmate: fakeQueuedSteerCrewmate() });
-    const prompts = h.crewmate.promptCalls.length;
-    h.supervisor.cardActions.browserSlot(h.taskId, {
-      held: true,
-      once: OFFER,
-      until: hostNow + minutes(5),
-    });
-    await tick();
-    hostNow += minutes(5);
-    await h.endTurn();
-    expect(h.crewmate.promptCalls.slice(prompts)).toEqual([]);
-    expect(h.inbox.allFor(h.taskId)).toEqual([]);
-  });
-
-  it("does not steer into a running turn an offer already past its hold when it arrives", async () => {
-    const h = await crewmateWithBrowser();
-    h.supervisor.cardActions.browserSlot(h.taskId, { held: true, once: OFFER, until: hostNow });
-    await tick();
-    await h.endTurn();
-    expect(h.crewmate.steer).not.toHaveBeenCalled();
-    expect(h.crewmate.promptCalls.join("\n")).not.toContain(offerWords(OFFER));
-  });
-
   it.each([
-    ["its end arrives", true],
-    ["its hold runs out", false],
-  ])(
-    "retries a turn that took an offer up with word that it ended, once %s",
-    async (_how, heard) => {
-      const h = await crewmateWithBrowser();
-      await h.endTurn();
-      const prompts = h.crewmate.promptCalls.length;
-      h.supervisor.cardActions.browserSlot(h.taskId, {
-        held: true,
-        once: OFFER,
-        until: hostNow + minutes(5),
-      });
-      await tick();
-      expect(h.crewmate.promptCalls.slice(prompts)).toEqual([offerWords(OFFER)]);
-      if (heard) h.supervisor.cardActions.browserSlotEnded(h.taskId, OFFER);
-      await failTurn(h.crewmate, h.taskId, "upstream 529 overloaded");
-      if (!heard) hostNow += minutes(5);
-      hostNow = Math.max(hostNow, ...h.inbox.allFor(h.taskId).map((row) => row.nextAttemptAt ?? 0));
-      await h.supervisor.watch.sweepInbox(hostNow);
-      await tick();
-      const retried = h.crewmate.promptCalls.slice(prompts + 1).join("\n");
-      expect(retried).toContain(endedWords(OFFER));
-      expect(retried).not.toContain(offerWords(OFFER));
-    },
-  );
+    ["offers the slot while it is held", minutes(4), HELD, ENDED],
+    ["says the offer ended once its hold ran out", minutes(5), ENDED, HELD],
+  ])("on a prompt that waited behind a turn, %s", async (_how, waited, said, unsaid) => {
+    const { h, offer } = await offeredASlot(fakeQueuedSteerCrewmate());
+    const prompts = h.crewmate.promptCalls.length;
+    offer();
+    await tick();
+    hostNow += waited;
+    await h.endTurn();
+    const told = h.crewmate.promptCalls.slice(prompts).join("\n");
+    expect(told).toContain(said);
+    expect(told).not.toContain(unsaid);
+  });
+
+  it("steers into a running turn word that an offer ended, when its hold ran out on the way", async () => {
+    const { h, offer } = await offeredASlot();
+    hostNow += minutes(5);
+    offer();
+    await tick();
+    const steered = h.crewmate.steer.mock.calls.map(([text]) => text).join("\n");
+    expect(steered).toContain(ENDED);
+    expect(steered).not.toContain(HELD);
+  });
+
+  it("retries a turn that took an offer up with word that it ended, once its end arrives", async () => {
+    const h = await crewmateWithBrowser();
+    await h.endTurn();
+    const prompts = h.crewmate.promptCalls.length;
+    h.supervisor.cardActions.browserSlot(h.taskId, { held: true, once: OFFER });
+    await tick();
+    expect(h.crewmate.promptCalls.slice(prompts)).toEqual([offerWords(OFFER)]);
+    h.supervisor.cardActions.browserSlotEnded(h.taskId, OFFER);
+    await failTurn(h.crewmate, h.taskId, "upstream 529 overloaded");
+    hostNow = Math.max(hostNow, ...h.inbox.allFor(h.taskId).map((row) => row.nextAttemptAt ?? 0));
+    await h.supervisor.watch.sweepInbox(hostNow);
+    await tick();
+    const retried = h.crewmate.promptCalls.slice(prompts + 1).join("\n");
+    expect(retried).toContain(endedWords(OFFER));
+    expect(retried).not.toContain(offerWords(OFFER));
+  });
 
   /** The app quits and starts again over the same record, as services.ts boots it. */
   function restarted(
@@ -966,17 +990,13 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
   ])("carries no offer of the last run into a restart when it %s", async (_how, backend, taken) => {
     const h = await crewmateWithBrowser({ crewmate: backend() });
     if (taken) await h.endTurn();
-    h.supervisor.cardActions.browserSlot(h.taskId, {
-      held: true,
-      once: OFFER,
-      until: hostNow + minutes(5),
-    });
+    h.supervisor.cardActions.browserSlot(h.taskId, { held: true, once: OFFER });
     await tick();
     const after = fakeCrewmate();
     const { next, boot } = restarted(h, async () => after);
     boot();
     await tick();
-    // Past the pause a cut turn waits out, and still inside the old offer's 5 minutes.
+    // Past the pause a cut turn waits out.
     hostNow = Math.max(hostNow, ...h.inbox.allFor(h.taskId).map((row) => row.nextAttemptAt ?? 0));
     await next.watch.sweepInbox(hostNow);
     await tick();
@@ -1037,7 +1057,7 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
       work.computer.homeReached();
       for (const task of ["t1", "t2", "t3", "t4"]) await work.open(task);
       await work.open("t5");
-      work.away.held = pending;
+      work.away.down = pending;
       if (pending) await work.computer.browsers.forTask("t1").close();
       listed = ["page-unanswered"];
       work.computer.homeReached();

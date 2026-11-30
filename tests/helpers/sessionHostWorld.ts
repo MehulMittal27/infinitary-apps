@@ -316,6 +316,8 @@ export async function placed(
     updateReturnMs?: number;
     /** The commit name a conversation's shell carries (`workspace/commitName.ts`). */
     commitName?: SessionHostOptions["commitName"];
+    /** What the task's model is handed as each input reaches it. */
+    currentInput?: SessionHostOptions["currentInput"];
   } = {},
 ) {
   const home = standInHome();
@@ -382,6 +384,7 @@ export async function placed(
           ...(copies ? { copies } : {}),
           ...(options.leftovers ? { leftovers: options.leftovers } : {}),
           ...(options.commitName ? { commitName: options.commitName } : {}),
+          ...(options.currentInput ? { currentInput: options.currentInput } : {}),
           ask,
           factories: {
             pi: options.toolSignal
