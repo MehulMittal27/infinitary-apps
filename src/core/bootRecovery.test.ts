@@ -71,7 +71,9 @@ function boot(options: { enteredSafeMode: boolean; interrupted: InterruptedJob[]
         enteredSafeMode: options.enteredSafeMode,
         jobs: { reportInterrupted: () => options.interrupted },
         tasks,
+        localTaskIds: [],
         supervisor: {
+          cardActions: { retireBrowserWakes: () => undefined },
           reconcileCutOffs: () => void happened.push("cut-offs"),
           watch: {
             announceCarryOn: () => void happened.push("carry-on"),

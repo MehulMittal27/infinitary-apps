@@ -67,11 +67,12 @@ import { blockedPageWords, clip, PageNotices, refusalWords } from "./pageNotices
 import { PageOutages } from "./pageOutages";
 import { startAfterOpen, startBeforeOpen, startMissing } from "./pageStartSteps";
 import { pagePlaces } from "./places";
-import { type ProjectServer, serveProjectFolder } from "./projectServer";
+import { type ProjectPageAnswer, ProjectPages } from "./projectPages";
+import type { ProjectServer } from "./projectServer";
 import { isPageNoise } from "./reading";
 import { SavedSignInGrants } from "./savedSignInGrants";
 import { SiteAsks } from "./siteAsks";
-import { SlotLine } from "./slotLine";
+import { type BrowserSlot, SlotLine } from "./slotLine";
 import type {
   BrowserFrameSink,
   CrewmateBrowser,
@@ -256,10 +257,13 @@ export class TaskBrowsers {
   private readonly grants: SavedSignInGrants;
   private readonly asks: SiteAsks;
   private readonly outages: PageOutages;
+  private readonly pages: ProjectPages;
   /** The tasks in line for a browser here, and the slots held for them. */
   private readonly slots: SlotLine;
-  /** How often each task closed here: an open asked for before a close takes no slot after it. */
+  /** How often each task closed here: an open asked for before a close takes and opens nothing. */
   private readonly closings = new Map<string, number>();
+  /** The tasks removed from the record, which take the captain's own pages with them. */
+  private readonly removals = new Set<string>();
   /** The private sites list as last read: what the guard and the policy check a name against. */
   private sites: readonly string[] = [];
   /**
@@ -310,6 +314,8 @@ export class TaskBrowsers {
       listed: (hostname) => listsPrivateSite(this.sites, hostname),
       readSites: (taskId) => this.readSites(taskId),
       steadily: (browser, run) => this.steady.run(browser, run),
+      takeControl: (taskId) => this.takeControl(taskId),
+      closeFence: (taskId) => this.closeFence(taskId),
       get commands() {
         return commands;
       },
@@ -321,6 +327,7 @@ export class TaskBrowsers {
     const grants = new SavedSignInGrants(core);
     this.commands = commands;
     this.actions = new PageActions(core);
+    this.pages = new ProjectPages(core);
     this.grants = grants;
     this.asks = new SiteAsks(core);
     this.outages = new PageOutages(core);
@@ -361,6 +368,11 @@ export class TaskBrowsers {
    */
   resumeWaiting(taskIds: readonly string[]): void {
     this.slots.resume(taskIds);
+  }
+
+  /** That wake reached no home that takes it; the task keeps its place. */
+  slotUnheard(taskId: string, slot: BrowserSlot): void {
+    this.slots.unheard(taskId, slot);
   }
 
   /** The task runs on another computer now, which keeps a line of its own. */
@@ -549,7 +561,8 @@ export class TaskBrowsers {
    * task may use a kept sign-in, at the page the stopped one was on. Its crewmate is told once.
    */
   reopen(taskId: string): Promise<TaskBrowserCommandResult> {
-    return this.queues.run(taskId, () => this.reopenNow(taskId));
+    const closedSince = this.closeFence(taskId);
+    return this.queues.run(taskId, () => this.reopenNow(taskId, closedSince));
   }
 
   /**
@@ -562,8 +575,7 @@ export class TaskBrowsers {
     return {
       navigate: async ({ start: asked, ...input }) => {
         const { starts, probe } = this.options;
-        const closings = this.closings.get(taskId);
-        const closedSince = () => this.closings.get(taskId) !== closings;
+        const closedSince = this.closeFence(taskId);
         // A saved start runs before the queue: the captain's moves never wait behind a build.
         const before =
           asked && !this.held(taskId)
@@ -850,94 +862,9 @@ export class TaskBrowsers {
     return this.asks.answerAsk(taskId, handle, id, answer);
   }
 
-  /**
-   * The captain's click on a page from the task's project
-   * (docs/task-browser.md, "A page from the project"): the page opens in the
-   * task's own browser with him in control. A browser its crewmate has open
-   * is taken first, as Take control takes it; with none open - stopped,
-   * never opened, or its task closed - a fresh one starts that is his from
-   * the start. The project folder is served on a loopback address of its own
-   * whose origin the browser registers, and that server closes with it. The
-   * answer names the browser, for the view to open on.
-   */
-  async openPage(
-    taskId: string,
-    page: ProjectPage,
-  ): Promise<{ ok: true; handle: TaskBrowserHandle } | { ok: false; text: string }> {
-    const open = this.browsers.get(taskId);
-    if (open) {
-      const taken = await this.takeControl(taskId);
-      if (!taken.ok) return taken;
-      return this.queues.run(taskId, () => this.loadPage(taskId, open, page));
-    }
-    return this.queues.run(taskId, async () => {
-      if (this.browsers.has(taskId)) {
-        return { ok: false, text: "This task's browser opened meanwhile; press the button again." };
-      }
-      const slot = this.slots.take(taskId, true);
-      if (typeof slot === "string") {
-        return {
-          ok: false,
-          text: `${NUMBER_WORDS[this.max] ?? this.max} task browsers are already open or opening on ${HERE.this}. Stop one, then press the button again.`,
-        };
-      }
-      const server = await this.serveFolder(page.folder);
-      if (!server) {
-        slot();
-        return { ok: false, text: `${HERE.This} could not serve this project's files.` };
-      }
-      const browser = await this.start(
-        taskId,
-        `${server.origin}/${page.path}`,
-        `you opened ${page.path} from its project in its browser`,
-        { captains: true, slot },
-      );
-      if (!browser) {
-        server.close();
-        return {
-          ok: false,
-          text: `${HERE.This} could not open a browser for this task right now.`,
-        };
-      }
-      return this.loadPage(taskId, browser, page, server);
-    });
-  }
-
-  private async serveFolder(folder: string): Promise<ProjectServer | undefined> {
-    try {
-      return await (this.options.serve ?? serveProjectFolder)(folder);
-    } catch {
-      return undefined;
-    }
-  }
-
-  private async loadPage(
-    taskId: string,
-    browser: Browser,
-    page: ProjectPage,
-    given?: ProjectServer,
-  ): Promise<{ ok: true; handle: TaskBrowserHandle } | { ok: false; text: string }> {
-    if (this.browsers.get(taskId) !== browser || browser.control !== "captain") {
-      given?.close();
-      return { ok: false, text: "This task's browser stopped before the page opened." };
-    }
-    let server = given;
-    if (!server) {
-      if (browser.server?.folder === page.folder) server = browser.server;
-      else server = await this.serveFolder(page.folder);
-    }
-    if (!server) return { ok: false, text: `${HERE.This} could not serve this project's files.` };
-    if (browser.server !== server) {
-      browser.server?.close();
-      browser.server = server;
-    }
-    browser.origins.add(originKey(new URL(server.origin)));
-    const url = `${server.origin}/${page.path}`;
-    browser.firstUrl = url;
-    const entry = browser.current;
-    await loadOwn(entry, entry.page.load(url));
-    this.options.onChange?.(taskId);
-    return { ok: true, handle: { session: this.session, generation: browser.generation } };
+  /** The captain's click on a page from the task's project (`projectPages.ts`). */
+  openPage(taskId: string, page: ProjectPage): Promise<ProjectPageAnswer> {
+    return this.pages.open(taskId, page);
   }
 
   /** The signed-in sites this computer keeps, by site, as Settings lists them. */
@@ -1042,6 +969,7 @@ export class TaskBrowsers {
     // A closed task's build is never started again, and one the host started stops.
     this.options.starts?.forget(taskId);
     this.closings.set(taskId, (this.closings.get(taskId) ?? 0) + 1);
+    if (options.gone) this.removals.add(taskId);
     // Before its browser stops, so the slot that frees is never held for it.
     this.slots.leave(taskId);
     // A page from the project the captain opened is his own: the task's
@@ -1100,6 +1028,12 @@ export class TaskBrowsers {
     void guard?.then((handle) => handle?.close());
   }
 
+  /** Whether the task closed since this was called: what was asked for before must not outlive it. */
+  private closeFence(taskId: string): () => boolean {
+    const closings = this.closings.get(taskId);
+    return () => this.closings.get(taskId) !== closings;
+  }
+
   /**
    * A fresh browser for the task, about to load `url`; `opened` is its
    * timeline line. With `kept` its first page opens in the kept profile.
@@ -1111,7 +1045,7 @@ export class TaskBrowsers {
     taskId: string,
     url: string,
     opened: string,
-    options: { captains?: boolean; kept?: boolean; slot: () => void },
+    options: { captains?: boolean; kept?: boolean; slot: () => void; closedSince: () => boolean },
   ): Promise<Browser | undefined> {
     try {
       const browser = await this.launch(taskId, url, opened, options);
@@ -1126,7 +1060,7 @@ export class TaskBrowsers {
     taskId: string,
     url: string,
     opened: string,
-    options: { captains?: boolean; kept?: boolean },
+    options: { captains?: boolean; kept?: boolean; closedSince: () => boolean },
   ): Promise<Browser | undefined> {
     const allowed = this.allowanceOf(taskId);
     // A page the captain's own click opens is his, signed in to nothing of the task's.
@@ -1169,6 +1103,13 @@ export class TaskBrowsers {
     }
     const page = await this.openPageIn(taskId, browser, first, options.kept === true);
     if (!page) {
+      browser.guard.close();
+      return undefined;
+    }
+    // A close while the page opened found no browser to stop, so none is shown. The
+    // captain's own page outlives its task's close, and goes only with its removal.
+    if (options.captains ? this.removals.has(taskId) : options.closedSince()) {
+      page.close();
       browser.guard.close();
       return undefined;
     }
@@ -1669,7 +1610,10 @@ export class TaskBrowsers {
     });
   }
 
-  private async reopenNow(taskId: string): Promise<TaskBrowserCommandResult> {
+  private async reopenNow(
+    taskId: string,
+    closedSince: () => boolean,
+  ): Promise<TaskBrowserCommandResult> {
     if (this.browsers.has(taskId)) return { ok: true };
     const ended = this.endedOf(taskId);
     if (!ended || ended.stopped === "task-closed") {
@@ -1679,7 +1623,7 @@ export class TaskBrowsers {
     const served = this.endedServers.get(taskId);
     const server =
       served && ended.url.startsWith(`${served.origin}/`)
-        ? await this.serveFolder(served.folder)
+        ? await this.pages.serve(served.folder)
         : undefined;
     if (served && ended.url.startsWith(`${served.origin}/`) && !server) {
       return { ok: false, text: `${HERE.This} could not serve this project's files.` };
@@ -1706,7 +1650,7 @@ export class TaskBrowsers {
       check.url.href,
       `you opened its browser again at ${check.url.origin}`,
       // A browser his own click started opens again as his.
-      { captains: Boolean(server && served?.captains), slot },
+      { captains: Boolean(server && served?.captains), slot, closedSince },
     );
     if (!browser) {
       server?.close();

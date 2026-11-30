@@ -21,6 +21,8 @@ export type BrowserSlot = {
   held: boolean;
   /** This wake's own name: the run, the task and how many this run has sent. */
   once: string;
+  /** With a held slot, when the hold ends (epoch ms): past it the wake is never delivered as an offer. */
+  until?: number;
 };
 
 type Place = {
@@ -29,6 +31,8 @@ type Place = {
   release?: (() => void) | undefined;
   /** The name of the last wake sent for this place, while what it says still stands. */
   offer?: string | undefined;
+  /** Its wake after a restart reached no home, so it is still owed one. */
+  untold?: boolean;
 };
 
 export type SlotLineOptions = {
@@ -42,7 +46,7 @@ export type SlotLineOptions = {
   kept?: Pick<KeptPages, "waiting" | "setWaiting"> | undefined;
   /** Wakes a waiting task's crewmate; with none, no task joins. */
   wake?: ((taskId: string, slot: BrowserSlot) => void) | undefined;
-  /** What a wake said no longer stands, so one still unread must not be delivered. */
+  /** What a wake said no longer stands, so it must not be delivered as an offer. */
   ended?: ((taskId: string, once: string) => void) | undefined;
   /** Whether a wake would arrive now; yes when absent. */
   wakes?: (() => boolean) | undefined;
@@ -136,8 +140,26 @@ export class SlotLine {
     }
     this.settle();
     for (const [taskId, place] of this.inOrder()) {
-      if (found.has(taskId) && !place.release) this.send(taskId, place, false);
+      if ((found.has(taskId) || place.untold) && !place.release) this.send(taskId, place, false);
     }
+  }
+
+  /**
+   * The wake named `once` reached no home that takes it. The task keeps its
+   * place: a hold nobody heard of ends without costing it its turn, and a
+   * keeps-place wake is owed again.
+   */
+  unheard(taskId: string, { held, once }: BrowserSlot): void {
+    const place = this.places.get(taskId);
+    if (place?.offer !== once) return;
+    place.offer = undefined;
+    if (held) {
+      place.release?.();
+      place.release = undefined;
+    } else {
+      place.untold = true;
+    }
+    this.settle();
   }
 
   /**
@@ -210,7 +232,9 @@ export class SlotLine {
     this.sent += 1;
     const once = `browser-slot:${this.options.session}:${taskId}:${this.sent}`;
     place.offer = once;
-    this.options.wake?.(taskId, { held, once });
+    place.untold = false;
+    const until = held ? { until: this.options.now() + SLOT_HOLD_MS } : {};
+    this.options.wake?.(taskId, { held, once, ...until });
   }
 
   private kept(taskId: string): number | undefined {

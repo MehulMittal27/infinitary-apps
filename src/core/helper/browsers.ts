@@ -126,8 +126,6 @@ export class ComputerBrowsers {
   private closed = false;
   /** Each wake still on its way to the home, by its name, to withdraw it from. */
   private readonly slotAsks = new Map<string, AbortController>();
-  /** Whether this run has woken the tasks the last one left in line. */
-  private resumed = false;
   readonly browsers: TaskBrowsers;
 
   private constructor(
@@ -257,14 +255,13 @@ export class ComputerBrowsers {
   }
 
   /**
-   * The home answered. The first time one that wakes waiting tasks does,
-   * those the last run left in line here are woken, as every browser went
-   * with it.
+   * The home answered. Each time one that wakes waiting tasks does, the line
+   * moves on: those the last run left in line here are woken, as every browser
+   * went with it, and so is a task whose turn came while no such home heard it.
    */
   homeReached(): void {
-    if (this.closed || this.resumed) return;
+    if (this.closed) return;
     if (!listsChange(this.options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE)) return;
-    this.resumed = true;
     this.browsers.resumeWaiting(this.options.heldTasks?.() ?? []);
   }
 
@@ -489,6 +486,14 @@ export class ComputerBrowsers {
       )
       .catch((error: unknown) => {
         if (signal?.aborted) return;
+        // Refused unsent by a home without the change: the line takes the turn back.
+        if (
+          event.kind === "slot" &&
+          !listsChange(this.options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE)
+        ) {
+          const { kind: _kind, ...slot } = event;
+          this.browsers.slotUnheard(task, slot);
+        }
         this.options.log(`a browser's ${event.kind} did not reach the home: ${messageOf(error)}`);
       });
   }
@@ -497,7 +502,7 @@ export class ComputerBrowsers {
 type BrowserOrderEvent =
   | { kind: "note"; text: string }
   | { kind: "returned"; site: string; after?: string; saved?: true; once: string }
-  | { kind: "slot"; held: boolean; once: string }
+  | { kind: "slot"; held: boolean; once: string; until?: number }
   | { kind: "slot-ended"; once: string }
   | {
       kind: "unanswered";

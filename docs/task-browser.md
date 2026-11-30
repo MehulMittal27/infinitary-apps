@@ -34,7 +34,7 @@ At most four task browsers run on this Mac at once, those still opening counted;
 One command runs at a time per task, in the order they came, and each answers within 30 seconds, in words when the page did not finish.
 
 `TaskBrowsers` (`src/core/browser/taskBrowsers.ts`) is the one owner of every task browser and every word a crewmate reads from one.
-It composes its parts over one typed core (`BrowsersCore`, `browserRecord.ts`, with each browser's record): the crewmate's commands (`crewmateCommands.ts`), the input actions (`pageActions.ts`), signed-in sites (`savedSignInGrants.ts`), each browser's notices (`pageNotices.ts`), the files it writes to the evidence folder (`evidenceFiles.ts`), a site's asks (`siteAsks.ts`) and whether anything answers at a page's loopback address (`pageOutages.ts`).
+It composes its parts over one typed core (`BrowsersCore`, `browserRecord.ts`, with each browser's record): the crewmate's commands (`crewmateCommands.ts`), the input actions (`pageActions.ts`), signed-in sites (`savedSignInGrants.ts`), each browser's notices (`pageNotices.ts`), the files it writes to the evidence folder (`evidenceFiles.ts`), a site's asks (`siteAsks.ts`), the captain's pages from a task's project (`projectPages.ts`) and whether anything answers at a page's loopback address (`pageOutages.ts`).
 Callers drive every browser through `TaskBrowsers`, and import the shapes and words they share from the part that owns them.
 
 ### Waiting for a free browser
@@ -45,17 +45,23 @@ The refusal says the task is in line and will be woken when a browser frees and 
 Each time a slot frees, however its browser stopped, it is held for 5 minutes (`SLOT_HOLD_MS`) for the task first in line that holds none, and that task's crewmate is woken once with a `browser-slot` wake through its durable inbox, named for that hold (`browser-slot:<session>:<task>:<n>`).
 While it is held, another crewmate's open that would need it is refused and joins the list behind.
 A hold that runs out takes its task out of the list and passes the slot to the next; a later refused open joins at the end.
-What a wake said ends with its hold, and with its task's place: the home then withdraws the wake if no turn has read it (`onSlotEnded`), and sends none it has already heard the end of.
-A task's newest wake replaces one still unread, which is how a restart's wakes replace those the last run left.
-A wake already handed to a turn is not taken back; its words count the 5 minutes from when it was sent.
+What a wake said ends with its hold and with its task's place, and a wake that offers a slot carries when its hold ends (`until`, on the clock of the computer that holds it).
+The home never delivers an offer it has heard the end of, or one past its hold: it sends none as it hears it, and every claim of a crewmate's lane, a retry's too, first ends the offers past their hold (`InboxStore.endBrowserWakes`).
+Ending a wake deletes it if no turn has taken it.
+One a turn did take stays on the lane, so a failed delivery still carries that turn on, and from then says only that the earlier offer no longer stands.
+A task's newest wake replaces one still waiting.
+At a start of the app every browser on this computer is gone, so before its first delivery the home ends every browser wake still waiting for a task that runs here, and the line then sends its own.
+Words a turn has already read are not taken back; they count the 5 minutes from when they were sent.
 The captain's own opens ignore every hold and are refused only with four browsers open or opening.
 When one takes a held slot, the newest hold gives way: that task keeps its place, and is woken again when a slot is next held for it.
+A task's close also stops any open it had already asked for: one that has not shown its page by then shows none, while the captain's page from a closed task's project still opens.
 A task leaves the list when it closes, when it moves to another computer, or when a browser of its own opens by any way but the captain's click on a page from the project, which is the captain's browser, not the crewmate's.
 Every open that starts a browser - a crewmate's, Open again and the captain's page from the project - checks for a slot and takes it in one step (`SlotLine.take`), before anything it waits on, so opens that arrive together never run a fifth.
-An open asked for before its task closed takes no slot and no place after it.
+An open asked for before its task closed takes no slot and no place after it, and the close is checked again just before a browser is shown.
 Each place is kept in the task's `browser.json` ("After a restart"), as `waiting.since`: the earliest is first.
 Every change to the list is made and kept in one synchronous step, so tasks that join or leave at once lose no place.
 A place the disk does not take is not given: the refusal says it could not be saved and that no wake will come.
+A `browser.json` that is there but cannot be read is never rewritten or deleted, so neither the stopped page nor the place in it is lost to an update of the other; the update is refused instead.
 A removal the disk does not take is tried again at each later change and at the quit, and that place is not read back meanwhile; one still on disk after a restart wakes its open task once more.
 
 ## Where a page may go
@@ -536,7 +542,7 @@ The core reads the path off the card's own attachment, checks the page again in 
 A refusal comes back in words the strip shows in place of the path until the next click.
 The click answers nothing: it runs no effect, places no gate and leaves the card and its merge as they were, so a note carrying it never holds its task open and still opens the page after the task closed.
 
-`TaskBrowsers.openPage` serves the project folder on a loopback address of its own (`serveProjectFolder`, `src/core/browser/projectServer.ts`) and registers its origin on the browser like one the crewmate opened, so every other request keeps the rules above.
+`TaskBrowsers.openPage` (`ProjectPages`, `src/core/browser/projectPages.ts`) serves the project folder on a loopback address of its own (`serveProjectFolder`, `src/core/browser/projectServer.ts`) and registers its origin on the browser like one the crewmate opened, so every other request keeps the rules above.
 The server answers only GET and HEAD, only to a request that names its own address as its host, and only for a file `projectFile` finds in the folder at that moment, so a file merged after the page opened is there on the next load; it closes with the browser.
 It never opens the working copy's file, so before the work is merged the page is the project's current one or not there yet.
 A browser the task's crewmate has open is taken first, exactly as Take control takes it, then loads the page; Return control hands it back as usual.
@@ -808,6 +814,7 @@ The captain reads and drives it from the home as the captain does one here (`Pla
 - What that computer has the home do once - a line on the task's timeline, the crewmate's wake on a return - arrives as a work request that the conversation's ledger answers once (`inf:work:browser-event`, `docs/helper.md` "Holding a conversation").
   It keeps its own wait list ("Waiting for a free browser"), and a waiting task's wake arrives as the `slot` event; a wake whose words ended arrives as `slot-ended`; that computer keeps the list only for a home that lists the `browser-slot-wake` change, so with an older home a refused open says to try again later and promises no wake.
   Both events, and `unanswered`, are checked against the home's list as each connection sends them, so a request kept across a reconnect never reaches an older home (`HomeLink.ask`).
+  A `slot` refused unsent that way costs its task no turn: the line there keeps the task's place, and each later welcome from a home that lists the change holds it a slot or tells it of its place.
   Its stopped pages are kept in each task's folder there, and a page nothing answers at is checked there; the crewmate's wake for it arrives as the `unanswered` event, which that computer sends only to a home that lists the `page-unanswered` change, so an older home wakes nobody.
 - That computer keeps its own signed-in sites, in its own kept profile and its own `WebSignIns`, and nothing of a sign-in crosses between computers (`kept-sign-ins`, `src/shared/contract-changes/`).
   A crewmate's sign-in request there reaches the home on its card with its mark (`signIn` on `browserHandoff`, `browser-sign-in-mark`), and the home's request card pause sends it back, so the captain's take opens that computer's kept profile; a home without the change drops the mark, and that sign-in ends with the browser.

@@ -1,6 +1,8 @@
 import { canOpenAgain } from "@shared/taskBrowser";
-import { describe, expect, it } from "vitest";
-import { harness } from "../../../tests/helpers/taskBrowserStandIn";
+import { afterEach, describe, expect, it } from "vitest";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
+import type { AxiChannel } from "../axi/channel";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import type { TaskChange } from "../tasks/taskWriter";
 import { openTaskChannel } from "./homeTaskBrowsers";
@@ -12,16 +14,33 @@ import { TASK_BROWSER_IDLE_MS } from "./taskBrowsers";
  * has closed"). Intent: INF-3307's audit row 12, a browser stopped before its
  * task closes could still be opened again after the close.
  */
-async function wired() {
-  const h = harness();
+const channels: AxiChannel[] = [];
+
+afterEach(() => {
+  for (const channel of channels.splice(0)) channel.close();
+});
+
+async function wired(options: Parameters<typeof harness>[0] & { commands?: boolean } = {}) {
+  const h = harness(options);
   const status = new Map<string, TaskRecord["status"]>();
   /** The computer each moved task is on now. */
   const moved = new Map<string, string>();
   let listener: ((change: TaskChange) => void) | undefined;
-  await openTaskChannel({
-    // No task command process: the browsers alone hear the close.
-    host: { app: { version: "0" } as never },
-    paths: { taskChannelDir: "" },
+  const channel = await openTaskChannel({
+    // With no task command process the browsers alone hear the close.
+    host: {
+      app: { version: "0" } as never,
+      ...(options.commands
+        ? {
+            axiProcess: {
+              spawn: () => {
+                throw new Error("No command runs here.");
+              },
+            },
+          }
+        : {}),
+    },
+    paths: { taskChannelDir: options.commands ? scratchDir("infinitary-task-channel-") : "" },
     axiBinDir: "",
     tasks: {
       get: (id) =>
@@ -42,8 +61,32 @@ async function wired() {
     status.set(id, to);
     change(id);
   };
-  return { ...h, status, moved, change, close };
+  if (channel) channels.push(channel);
+  return { ...h, channel, status, moved, change, close };
 }
+
+/** Holds what awaits `wait` from `hold()` on, until `release()`. */
+function gate() {
+  let held: Promise<void> = Promise.resolve();
+  let open = () => {};
+  return {
+    wait: () => held,
+    hold: () => {
+      held = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+    },
+    release: () => open(),
+  };
+}
+
+const APP = { url: "http://localhost:5173/" };
+const serve = async (folder: string) => ({
+  folder,
+  origin: "http://127.0.0.1:41000",
+  close: () => {},
+});
+const PAGE = { folder: "/project", path: "index.html" };
 
 describe("a closed task's browser", () => {
   it("stopped by the captain before the close cannot be opened again", async () => {
@@ -107,5 +150,76 @@ describe("a closed task's browser", () => {
     close("t3", "done");
     expect(browsers.fact("t3")).toMatchObject({ state: "stopped", stopped: "task-closed" });
     expect(await browsers.reopen("t3")).toMatchObject({ ok: false });
+  });
+
+  // The captain's ask that a task that closes leave the list, for a task whose
+  // first open has neither a browser nor a place yet.
+  it("takes no place for a first open its close overtook, with only its command key to hear it by", async () => {
+    const list = gate();
+    const h = await wired({
+      commands: true,
+      privateSites: async () => {
+        await list.wait();
+        return [];
+      },
+    });
+    for (const id of ["t1", "t2", "t3", "t4", "t5"]) h.status.set(id, "active");
+    for (const id of ["t1", "t2", "t3", "t4"]) await h.browsers.forTask(id).navigate(APP);
+    h.channel?.grant("t5", {});
+    list.hold();
+    const pending = h.browsers.forTask("t5").navigate(APP);
+    await flush();
+    h.close("t5", "done");
+    list.release();
+    expect((await pending).text).toBe("This task closed, so no browser opens for it.");
+    expect(h.browsers.isWaiting("t5")).toBe(false);
+    h.browsers.stopByCaptain("t1");
+    expect(h.slots).toEqual([]);
+  });
+
+  it.each([
+    ["the crewmate's open", false],
+    ["the captain's Open again", true],
+  ])(
+    "shows no browser when the close comes while %s starts one, and frees its slot",
+    async (_how, again) => {
+      const page = gate();
+      const h = await wired({ commands: true, max: 1, opening: page.wait });
+      h.status.set("t1", "active");
+      h.status.set("t2", "active");
+      h.channel?.grant("t1", {});
+      if (again) {
+        await h.browsers.forTask("t1").navigate(APP);
+        h.browsers.stopByCaptain("t1");
+      }
+      page.hold();
+      const pending = again ? h.browsers.reopen("t1") : h.browsers.forTask("t1").navigate(APP);
+      await flush();
+      h.close("t1", "done");
+      page.release();
+      await pending;
+      expect(h.browsers.isOpen("t1")).toBe(false);
+      expect(h.pages.at(-1)?.closed).toBe(true);
+      expect(h.guards.at(-1)?.closed).toBe(true);
+      expect((await h.browsers.forTask("t2").navigate(APP)).text).toContain("Opened");
+    },
+  );
+
+  // docs/task-browser.md, "A page from the project": its click opens it for a closed task too.
+  it.each([
+    ["closed already", "done"],
+    ["closing while the page starts", "active"],
+  ] as const)("still opens the captain's page from the project of a task %s", async (_how, at) => {
+    const page = gate();
+    const h = await wired({ commands: true, serve, opening: page.wait });
+    h.status.set("t7", at);
+    if (at === "active") h.channel?.grant("t7", {});
+    page.hold();
+    const pending = h.browsers.openPage("t7", PAGE);
+    await flush();
+    h.close("t7", "done");
+    page.release();
+    expect((await pending).ok).toBe(true);
+    expect(h.browsers.isOpen("t7")).toBe(true);
   });
 });

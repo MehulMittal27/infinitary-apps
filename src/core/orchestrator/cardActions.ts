@@ -1138,6 +1138,10 @@ export class CardActions {
     this.browsers.browserSlotEnded(taskId, once);
   }
 
+  retireBrowserWakes(taskIds: readonly string[]): void {
+    this.browsers.retireBrowserWakes(taskIds);
+  }
+
   holdReturnWords(taskId: string, words: string | null): void {
     this.browsers.holdReturnWords(taskId, words);
   }

@@ -27,7 +27,10 @@ export function noSlotWords(facts: {
  * (docs/task-browser.md, "Waiting for a free browser"). Served only to the
  * crewmate, so it stays English.
  */
-export function browserSlotWords(facts: { held: boolean }): string {
+export function browserSlotWords(facts: { held: boolean; ended?: true }): string {
+  if (facts.ended) {
+    return `An earlier message about a task browser no longer stands, so no slot is held on its word. If you still need a page, open it with ${browserCommand("open <url>")}: it opens if a slot is free for this task, and a refused open says whether this task is in line.`;
+  }
   return facts.held
     ? `A task browser slot is held for this task for 5 minutes from when this was sent, on the computer your task runs on. If you still need a page, open it now with ${browserCommand("open <url>")}. After those 5 minutes the slot goes to the next task in line, and a later open that is refused joins the line at its end.`
     : `Infinitary restarted, which closed every task browser. This task keeps its place in line for a browser, and you will be woken again when a slot is held for it. Do other work or end your turn meanwhile.`;

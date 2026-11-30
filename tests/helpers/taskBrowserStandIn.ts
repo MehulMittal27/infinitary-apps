@@ -350,6 +350,8 @@ export function harness(
     privateSites?: TaskBrowsersOptions["privateSites"];
     /** Set when the host should open no page, as one that cannot start a browser. */
     refuseOpen?: () => boolean;
+    /** Holds each page the host opens until it settles, as a browser takes time to start. */
+    opening?: () => Promise<void>;
     /** Where stopped pages are kept across a restart; none when absent. */
     keptPages?: TaskBrowsersOptions["kept"];
     /** What a loopback port answers; unknown, and so nothing, when absent. */
@@ -383,6 +385,7 @@ export function harness(
   const host: HostTaskBrowser = {
     open: async (input) => {
       if (options.refuseOpen?.()) throw new Error("no browser could start");
+      await options.opening?.();
       const page = input.kept ? new FakePage(input, kept.cookies, kept.store) : new FakePage(input);
       pages.push(page);
       return page;

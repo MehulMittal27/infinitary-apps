@@ -151,8 +151,9 @@ export async function openTaskChannel(options: {
         if (status !== "done" && status !== "dropped") continue;
         // A closed task's key answers nothing more, whatever its browser did.
         taskCommands?.revoke(taskId);
-        // A task waiting for a browser leaves the line, its stopped page with it.
-        if (heard) browsers?.closeTask(taskId);
+        // With no browser or place yet too: an open its key already took must open and join
+        // nothing. A task waiting for a browser leaves the line, its stopped page with it.
+        browsers?.closeTask(taskId);
       }
     });
   }

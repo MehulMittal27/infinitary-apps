@@ -64,17 +64,22 @@ export type KeptPages = {
 };
 
 export function keptPagesIn(folderOf: (taskId: string) => string | undefined): KeptPages {
-  const load = (taskId: string): KeptFile | undefined => {
+  /** What the task's file keeps; "unreadable" for a file there that could not be read whole. */
+  const load = (taskId: string): KeptFile | "unreadable" => {
     const folder = folderOf(taskId);
-    if (!folder) return undefined;
+    if (!folder) return {};
     try {
       const text = readFileSync(join(folder, KEPT_PAGE_FILE_NAME), "utf8");
       const parsed = keptFileSchema.safeParse(JSON.parse(text));
-      return parsed.success ? parsed.data : undefined;
-    } catch {
-      // A missing or unreadable file keeps nothing.
-      return undefined;
+      return parsed.success ? parsed.data : "unreadable";
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === "ENOENT" ? {} : "unreadable";
     }
+  };
+  /** The file as read, or nothing when it keeps nothing this run can read. */
+  const readable = (taskId: string): KeptFile => {
+    const file = load(taskId);
+    return file === "unreadable" ? {} : file;
   };
   /** The file whole, or no file once it would keep nothing; false when the disk did not take it. */
   const save = (taskId: string, file: KeptFile): boolean => {
@@ -101,25 +106,33 @@ export function keptPagesIn(folderOf: (taskId: string) => string | undefined): K
       return false;
     }
   };
+  /**
+   * Changes one part of the file and keeps the rest. A file that could not be
+   * read is left as it is: writing one part would lose whatever else it holds.
+   */
+  const change = (taskId: string, next: (file: KeptFile) => KeptFile): boolean => {
+    const file = load(taskId);
+    if (file !== "unreadable") return save(taskId, next(file));
+    console.warn("[task-browser] left a task's unreadable browser file as it is");
+    return false;
+  };
   return {
     read: (taskId) => {
-      const file = load(taskId);
-      if (!file?.fact) return undefined;
-      const { fact, served, saved } = file;
+      const { fact, served, saved } = readable(taskId);
+      if (!fact) return undefined;
       return { fact, ...(served ? { served } : {}), ...(saved ? { saved } : {}) };
     },
     write: (taskId, page) => {
-      const waiting = load(taskId)?.waiting;
-      save(taskId, { ...page, ...(waiting ? { waiting } : {}) });
+      change(taskId, ({ waiting }) => ({ ...page, ...(waiting ? { waiting } : {}) }));
     },
     remove: (taskId) => {
-      const waiting = load(taskId)?.waiting;
-      save(taskId, waiting ? { waiting } : {});
+      change(taskId, ({ waiting }) => (waiting ? { waiting } : {}));
     },
-    waiting: (taskId) => load(taskId)?.waiting?.since,
-    setWaiting: (taskId, since) => {
-      const { waiting: _before, ...page } = load(taskId) ?? {};
-      return save(taskId, { ...page, ...(since === undefined ? {} : { waiting: { since } }) });
-    },
+    waiting: (taskId) => readable(taskId).waiting?.since,
+    setWaiting: (taskId, since) =>
+      change(taskId, ({ waiting: _before, ...page }) => ({
+        ...page,
+        ...(since === undefined ? {} : { waiting: { since } }),
+      })),
   };
 }

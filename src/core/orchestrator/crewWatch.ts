@@ -512,7 +512,9 @@ export class CrewWatch {
     const ids = this.core.turns.deliverRows(taskId, due);
     try {
       const resumed = await this.core.sessions.resumeTask(taskId);
-      void this.core.turns.runTurn(resumed, laneTurnText(due), ids, pictures.images);
+      // Read again: a wake may have ended while the conversation opened.
+      const current = ids.flatMap((id) => this.core.options.inbox.get(id) ?? []);
+      void this.core.turns.runTurn(resumed, laneTurnText(current), ids, pictures.images);
     } catch (caught) {
       // Waiting for a model is no refused delivery: the rows go back
       // unspent, and the lane holds until a model can take it.

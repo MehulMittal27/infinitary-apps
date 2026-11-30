@@ -1396,8 +1396,13 @@ export async function createServices(
   // Boot recovery (bootRecovery.ts): safe mode and the jobs the last quit
   // stranded are said once each, then the cut-off, inbox and idle sweeps
   // run, and wakes parked on the retired supervision lane go to the first mate.
+  const localTaskIds = tasks
+    .list()
+    .filter((task) => !task.deviceId && task.status !== "done" && task.status !== "dropped")
+    .map((task) => task.id);
   if (!options.paused)
     recoverAtBoot({
+      localTaskIds,
       enteredSafeMode,
       jobs,
       tasks,
@@ -1407,13 +1412,7 @@ export async function createServices(
       broadcastEvent,
     });
   // Every browser went with the last run, so the tasks in line for one here are woken.
-  if (!options.paused)
-    browsers?.resumeWaiting(
-      tasks
-        .list()
-        .filter((task) => !task.deviceId && task.status !== "done" && task.status !== "dropped")
-        .map((task) => task.id),
-    );
+  if (!options.paused) browsers?.resumeWaiting(localTaskIds);
   // A cut-off recorded or cleared is heard now, not at the next tick: a
   // held lane goes on the moment its account serves again, and so does a
   // paused seat.

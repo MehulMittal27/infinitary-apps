@@ -1069,8 +1069,10 @@ export const workRequests = {
           kind: z.literal("slot"),
           held: z.boolean(),
           once: z.string().min(1).max(512),
+          // With a held slot, when its hold ends (epoch ms on the sender's clock).
+          until: z.number().int().positive().optional(),
         }),
-        // That wake's words no longer stand, so one still unread is withdrawn (`browser-slot-wake.md`).
+        // That wake's words no longer stand, so the home delivers no offer under its name (`browser-slot-wake.md`).
         z.object({ kind: z.literal("slot-ended"), once: z.string().min(1).max(512) }),
         z.object({
           kind: z.literal("sign-in"),

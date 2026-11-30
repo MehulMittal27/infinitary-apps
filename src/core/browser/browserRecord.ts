@@ -1,5 +1,6 @@
 import type {
   TaskBrowserAskKind,
+  TaskBrowserCommandResult,
   TaskBrowserControl,
   TaskBrowserFact,
   TaskBrowserHandle,
@@ -169,6 +170,10 @@ export type BrowsersCore = {
   readonly max: number;
   /** The tasks in line for a browser here, and the slots held for them. */
   readonly slots: Pick<SlotLine, "take" | "join">;
+  /** The captain takes the task's open browser, as his Take control does. */
+  takeControl(taskId: string): Promise<TaskBrowserCommandResult>;
+  /** Whether the task closed since this was called: what was asked for before must not outlive it. */
+  closeFence(taskId: string): () => boolean;
   readonly timer: (ms: number, fn: () => void) => () => void;
   /** The last ref book a task's browsers numbered in this run, or 0. */
   lastBook(taskId: string): number;
@@ -181,7 +186,7 @@ export type BrowsersCore = {
     taskId: string,
     url: string,
     opened: string,
-    options: { captains?: boolean; kept?: boolean; slot: () => void },
+    options: { captains?: boolean; kept?: boolean; slot: () => void; closedSince: () => boolean },
   ): Promise<Browser | undefined>;
   /** The browser's pages reopen at `url` in the kept profile, or out of it; false when they could not. */
   moveProfile(

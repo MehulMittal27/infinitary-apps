@@ -177,7 +177,11 @@ export class PlacedBrowsers implements PlacedBrowserSink {
         });
         return;
       case "slot":
-        this.options.onSlot?.(task, { held: event.held, once: event.once });
+        this.options.onSlot?.(task, {
+          held: event.held,
+          once: event.once,
+          ...(event.until === undefined ? {} : { until: event.until }),
+        });
         return;
       case "slot-ended":
         this.options.onSlotEnded?.(task, event.once);

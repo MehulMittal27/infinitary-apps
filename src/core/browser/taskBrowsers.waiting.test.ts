@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -43,7 +43,8 @@ const woken = (h: Harness) => h.slots.map((wake) => wake.taskId);
 
 describe("a refused open waits in line", () => {
   it("is told it is in line, and is woken once, by name, when a browser stops", async () => {
-    const h = await full();
+    const now = 1_000_000;
+    const h = await full({ now: () => now });
     const refusal = await open(h, "t5");
     expect(refusal.refused).toBe("refused");
     expect(refusal.text).toBe(
@@ -52,7 +53,10 @@ describe("a refused open waits in line", () => {
     expect(h.slots).toEqual([]);
     await stop(h, "t1");
     expect(h.slots).toEqual([
-      { taskId: "t5", slot: { held: true, once: "browser-slot:run-1:t5:1" } },
+      {
+        taskId: "t5",
+        slot: { held: true, once: "browser-slot:run-1:t5:1", until: now + SLOT_HOLD_MS },
+      },
     ]);
     // A second free slot is no news to a task that already holds one.
     await stop(h, "t2");
@@ -338,5 +342,56 @@ describe('the wait list after a restart (docs/task-browser.md, "After a restart"
     expect((await open(after, "t1")).refused).toBe("refused");
     after.fire(SLOT_HOLD_MS);
     expect(woken(after).slice(6)).toEqual(["t8", "t10", "t1"]);
+  });
+
+  // `browser-slot-wake.md`: a wake an older home was never sent costs its task nothing.
+  it("owes a keeps-place wake no home took to the next one that takes it", async () => {
+    const folders = scratchDir("infinitary-browser-line-");
+    const kept = keptPagesIn((task) => join(folders, task));
+    kept.setWaiting("t5", 1);
+    kept.setWaiting("t6", 2);
+    const h = harness({ keptPages: kept, session: "run-2", max: 1 });
+    h.browsers.resumeWaiting(["t5", "t6"]);
+    const refused = h.slots.find((wake) => wake.taskId === "t6");
+    if (!refused) throw new Error("t6 was never told it keeps its place");
+    h.browsers.slotUnheard("t6", refused.slot);
+    h.browsers.resumeWaiting(["t5", "t6"]);
+    h.browsers.resumeWaiting(["t5", "t6"]);
+    expect(h.slots.map((wake) => [wake.taskId, wake.slot.held])).toEqual([
+      ["t5", true],
+      ["t6", false],
+      ["t6", false],
+    ]);
+  });
+});
+
+// The captain's ask that the list be kept in the smallest existing store, which
+// also keeps each task's stopped page (docs/task-browser.md, "Waiting for a free browser").
+describe("a browser.json that cannot be read", () => {
+  it.each([
+    ["cut short", '{"fact":{"state":"stopped"'],
+    ["written in a shape this version does not know", '{"fact":{"state":"later"},"saved":[]}'],
+  ])("is left byte for byte when it is %s, and takes no place", async (_how, bytes) => {
+    const folders = scratchDir("infinitary-browser-line-");
+    const file = join(folders, "t5", "browser.json");
+    mkdirSync(join(folders, "t5"));
+    writeFileSync(file, bytes);
+    const kept = keptPagesIn((task) => join(folders, task));
+    const h = await full({ keptPages: kept });
+    expect((await open(h, "t5")).text).toContain("its place could not be saved");
+    expect(kept.setWaiting("t5", undefined)).toBe(false);
+    kept.remove("t5");
+    kept.write("t5", {
+      fact: {
+        state: "stopped",
+        site: "localhost:5173",
+        url: URL,
+        stopped: "gone",
+        at: 1,
+        session: "run-1",
+        generation: 1,
+      },
+    });
+    expect(readFileSync(file, "utf8")).toBe(bytes);
   });
 });

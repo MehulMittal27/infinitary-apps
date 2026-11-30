@@ -412,6 +412,8 @@ function loadLead(browser: Browser, outcome: HostLoadOutcome, done: string, href
   }
 }
 
+const CLOSED_BEFORE_OPEN = "This task closed, so no browser opens for it.";
+
 /**
  * Each task's crewmate commands but its actions on a page: they run one at
  * a time per task, through `TaskBrowsers.forTask`, once the captain does
@@ -471,7 +473,7 @@ export class CrewmateCommands {
     // The list as it stands now: one the captain just allowed opens at once.
     await this.core.readSites(taskId);
     // Nothing is awaited from here to the slot, so a closed task takes none and no place in line.
-    if (closedSince()) return refused("This task closed, so no browser opens for it.");
+    if (closedSince()) return refused(CLOSED_BEFORE_OPEN);
     const check = checkOpenable(input.url as string, (host) => this.core.listed(host));
     if (!check.ok) return refused(check.reason);
     let browser = this.core.browsers.get(taskId);
@@ -490,10 +492,15 @@ export class CrewmateCommands {
         taskId,
         check.url.href,
         `opened its browser at ${check.url.origin}`,
-        { slot },
+        { slot, closedSince },
       );
-      if (!browser)
-        return refused(`${HERE.This} could not open a browser for this task right now.`);
+      if (!browser) {
+        return refused(
+          closedSince()
+            ? CLOSED_BEFORE_OPEN
+            : `${HERE.This} could not open a browser for this task right now.`,
+        );
+      }
       this.core.stopped.delete(taskId);
       fresh = why
         ? browser.saved.size > 0

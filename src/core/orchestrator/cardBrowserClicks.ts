@@ -273,11 +273,18 @@ export class CardBrowserClicks {
     const record = tasks.get(taskId);
     if (!record || record.status === "done" || record.status === "dropped") return;
     if (this.core.options.inbox.woken(taskId, slot.once)) return;
+    // A hold that ran out on its way here, as from a computer that was out of reach.
+    if (slot.until !== undefined && slot.until <= this.core.now()) return;
     // The newest wake alone says where the task stands, after a restart too.
-    this.withdrawSlotWakes(taskId);
+    this.endSlotWakes(taskId, { replaced: true });
     tasks.turns.endIdle(taskId);
     const wake: TypedWake = {
-      facts: { kind: "browser-slot", held: slot.held, offer: slot.once },
+      facts: {
+        kind: "browser-slot",
+        held: slot.held,
+        offer: slot.once,
+        ...(slot.until === undefined ? {} : { until: slot.until }),
+      },
       once: slot.once,
     };
     void this.core.steer.steerInternal(taskId, wake, SUPERVISOR_STEER).catch((caught: unknown) => {
@@ -286,26 +293,28 @@ export class CardBrowserClicks {
     });
   }
 
-  /** A wake's words no longer stand: unread, it is never delivered. */
+  /** A wake's words no longer stand: it is never delivered as an offer again. */
   browserSlotEnded(taskId: string, once: string): void {
     // Named too, so that wake heard after its end, from another computer, is not sent.
     this.core.options.inbox.recordOnce(taskId, once);
-    this.withdrawSlotWakes(taskId, once);
+    this.endSlotWakes(taskId, { offer: once });
   }
 
-  private withdrawSlotWakes(taskId: string, offer?: string): void {
+  /**
+   * The app started, and every browser on this computer went with the last run:
+   * no wake it left on these tasks' lanes stands, so none goes out before the
+   * line sends its own.
+   */
+  retireBrowserWakes(taskIds: readonly string[]): void {
+    for (const taskId of taskIds) this.endSlotWakes(taskId, {});
+  }
+
+  private endSlotWakes(taskId: string, which: { offer?: string; replaced?: boolean }): void {
     const { inbox } = this.core.options;
-    const stale = inbox
-      .allFor(taskId)
-      .filter(
-        ({ facts }) =>
-          facts?.kind === "browser-slot" && (offer === undefined || facts.offer === offer),
-      )
-      .map((row) => row.id);
-    const taken = new Set(inbox.withdraw(stale));
+    inbox.endBrowserWakes(taskId, which);
     const runtime = this.core.tasks.get(taskId);
-    if (runtime && taken.size > 0) {
-      runtime.queuedSteers = runtime.queuedSteers.filter((steer) => !taken.has(steer.inboxId));
+    if (runtime) {
+      runtime.queuedSteers = runtime.queuedSteers.filter((steer) => inbox.get(steer.inboxId));
     }
   }
 
