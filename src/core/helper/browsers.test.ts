@@ -191,6 +191,11 @@ describe('a work computer\'s wait list, woken from the home (docs/task-browser.m
   /** A real ComputerBrowsers whose events a real PlacedBrowsers hears, under a home that lists `changes`. */
   async function computerUnder(folders: string, changes: () => readonly string[] | null) {
     const woken: { task: string; slot: BrowserSlot }[] = [];
+    const ended: { task: string; once: string }[] = [];
+    /** While the home is away, each request waits here, as the link keeps it. */
+    const away: { held: boolean; waiting: (() => void)[] } = { held: false, waiting: [] };
+    /** Each event sent, as the home read it off the wire. */
+    const sent: string[] = [];
     const home = new PlacedBrowsers({
       devices: {
         ask: async () => undefined,
@@ -203,6 +208,7 @@ describe('a work computer\'s wait list, woken from the home (docs/task-browser.m
       onChange: () => {},
       onReturned: () => {},
       onSlot: (task, slot) => woken.push({ task, slot }),
+      onSlotEnded: (task, once) => ended.push({ task, once }),
       log: () => {},
     });
     const dir = scratchDir("infinitary-work-run-");
@@ -220,10 +226,15 @@ describe('a work computer\'s wait list, woken from the home (docs/task-browser.m
       taskFolder: (task) => join(folders, task),
       heldTasks: () => ["t1", "t2", "t3", "t4", "t5"],
       tell: async () => undefined,
-      ask: async (channel, args) => {
+      // As HomeLink.ask does: held while the home is away, checked again at the send, withdrawable.
+      ask: async (channel, args, signal, sends) => {
         if (channel !== "inf:work:browser-event") return;
+        if (away.held) await new Promise<void>((resolve) => away.waiting.push(resolve));
+        if (signal?.aborted) throw new Error("withdrawn");
+        if (sends?.() === false) throw new Error("not taken");
         // What crosses the wire is what the published request admits.
         const [{ task, event }] = workRequests["inf:work:browser-event"].request.parse(args);
+        sent.push(event.kind);
         home.heardEvent("work", task, event);
       },
       homeChanges: changes,
@@ -232,7 +243,11 @@ describe('a work computer\'s wait list, woken from the home (docs/task-browser.m
     opened.push(computer);
     const open = (task: string) =>
       computer.browsers.forTask(task).navigate({ url: "http://localhost:5173/" });
-    return { computer, open, woken };
+    const reach = () => {
+      away.held = false;
+      for (const waiting of away.waiting.splice(0)) waiting();
+    };
+    return { computer, open, woken, ended, away, reach, sent };
   }
 
   it("sends the wake to a home that wakes it, and again after that computer restarts", async () => {
@@ -258,13 +273,44 @@ describe('a work computer\'s wait list, woken from the home (docs/task-browser.m
     expect(second.woken[0]?.slot.once).not.toBe(first.woken[0]?.slot.once);
   });
 
+  // The captain's ask that a hold last 5 minutes, across a time the home is out of reach.
+  it("withdraws an unsent wake once its hold ends, and says that it ended", async () => {
+    const h = await computerUnder(scratchDir("infinitary-work-line-"), () => ["browser-slot-wake"]);
+    for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
+    await h.open("t5");
+    h.away.held = true;
+    await h.computer.browsers.forTask("t1").close();
+    await flush();
+    h.computer.browsers.closeTask("t5");
+    h.reach();
+    await flush();
+    expect(h.woken).toEqual([]);
+    expect(h.ended).toEqual([{ task: "t5", once: expect.stringContaining(":t5:") }]);
+  });
+
+  // `browser-slot-wake.md`: the home that answers a held request may be an older one.
+  it("sends neither slot event to a home that came back without the change", async () => {
+    let listed = ["browser-slot-wake"];
+    const h = await computerUnder(scratchDir("infinitary-work-line-"), () => listed);
+    for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
+    await h.open("t5");
+    h.away.held = true;
+    await h.computer.browsers.forTask("t1").close();
+    await flush();
+    h.computer.browsers.closeTask("t5");
+    listed = ["page-unanswered"];
+    h.reach();
+    await flush();
+    expect(h.sent.filter((kind) => kind.startsWith("slot"))).toEqual([]);
+  });
+
   it("promises no wake under a home that does not list it, and sends none", async () => {
     const older = await computerUnder(scratchDir("infinitary-work-line-"), () => [
       "page-unanswered",
     ]);
     for (const task of ["t1", "t2", "t3", "t4"]) await older.open(task);
     expect((await older.open("t5")).text).toBe(
-      "Four task browsers are already open on this computer, the most it runs at once. Try again later, or carry on without it.",
+      "Four task browsers are already open or opening on this computer, the most it runs at once. Try again later, or carry on without it.",
     );
     await older.computer.browsers.forTask("t1").close();
     await flush();

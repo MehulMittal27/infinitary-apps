@@ -273,15 +273,40 @@ export class CardBrowserClicks {
     const record = tasks.get(taskId);
     if (!record || record.status === "done" || record.status === "dropped") return;
     if (this.core.options.inbox.woken(taskId, slot.once)) return;
+    // The newest wake alone says where the task stands, after a restart too.
+    this.withdrawSlotWakes(taskId);
     tasks.turns.endIdle(taskId);
     const wake: TypedWake = {
-      facts: { kind: "browser-slot", held: slot.held },
+      facts: { kind: "browser-slot", held: slot.held, offer: slot.once },
       once: slot.once,
     };
     void this.core.steer.steerInternal(taskId, wake, SUPERVISOR_STEER).catch((caught: unknown) => {
       // No conversation to resume: the hold runs out and the next task in line has the slot.
       console.warn("[crew] browser-slot steer not delivered:", caught);
     });
+  }
+
+  /** A wake's words no longer stand: unread, it is never delivered. */
+  browserSlotEnded(taskId: string, once: string): void {
+    // Named too, so that wake heard after its end, from another computer, is not sent.
+    this.core.options.inbox.recordOnce(taskId, once);
+    this.withdrawSlotWakes(taskId, once);
+  }
+
+  private withdrawSlotWakes(taskId: string, offer?: string): void {
+    const { inbox } = this.core.options;
+    const stale = inbox
+      .allFor(taskId)
+      .filter(
+        ({ facts }) =>
+          facts?.kind === "browser-slot" && (offer === undefined || facts.offer === offer),
+      )
+      .map((row) => row.id);
+    const taken = new Set(inbox.withdraw(stale));
+    const runtime = this.core.tasks.get(taskId);
+    if (runtime && taken.size > 0) {
+      runtime.queuedSteers = runtime.queuedSteers.filter((steer) => !taken.has(steer.inboxId));
+    }
   }
 
   /**

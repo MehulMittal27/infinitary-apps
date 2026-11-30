@@ -60,6 +60,7 @@ export function startTaskBrowsers(options: {
       cardStack()?.cardActions.pageUnanswered(taskId, unanswered),
     // A waiting task's turn for a browser is its crewmate's wake (docs/task-browser.md, "Waiting for a free browser").
     onSlot: (taskId, slot) => cardStack()?.cardActions.browserSlot(taskId, slot),
+    onSlotEnded: (taskId, once) => cardStack()?.cardActions.browserSlotEnded(taskId, once),
     // A stopped page is kept in its task's folder, so a restart can open it again.
     kept: keptPagesIn((taskId) => join(paths.crewmatesDir, taskId)),
     // A page's saved start, beside it, run when nothing answers there.
@@ -86,6 +87,7 @@ export function startTaskBrowsers(options: {
     onUnanswered: (taskId, unanswered) =>
       cardStack()?.cardActions.pageUnanswered(taskId, unanswered),
     onSlot: (taskId, slot) => cardStack()?.cardActions.browserSlot(taskId, slot),
+    onSlotEnded: (taskId, once) => cardStack()?.cardActions.browserSlotEnded(taskId, once),
   });
   // A change takes effect at once in every open browser, here and on each computer that runs work.
   privateSites.onChange((sites) => {
@@ -111,7 +113,7 @@ export async function openTaskChannel(options: {
   /** Where a Claude crewmate's shell that names itself is kept (docs/axi-commands.md, "Never the crew's"). */
   shellGroups?: Pick<ShellGroups, "add">;
   /** The task browsers, which go with their tasks. */
-  browsers: Pick<HomeBrowsers, "fact" | "closeTask" | "isWaiting"> | undefined;
+  browsers: Pick<HomeBrowsers, "fact" | "closeTask" | "isWaiting" | "leaveLine"> | undefined;
 }): Promise<AxiChannel | undefined> {
   const { host, tasks, browsers } = options;
   const taskCommands = host.axiProcess
@@ -137,6 +139,8 @@ export async function openTaskChannel(options: {
         taskCommands?.revoke(taskId);
       }
       for (const taskId of change.taskIds) {
+        // A waiting task that moved to another computer leaves this one's line.
+        if (browsers?.isWaiting(taskId) && tasks.get(taskId)?.deviceId) browsers.leaveLine(taskId);
         // A browser stopped before the close still has a page Open again would
         // start, so its close is heard too; only one the close already ended is not.
         const fact = browsers?.fact(taskId);

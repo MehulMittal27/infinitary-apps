@@ -61,6 +61,11 @@ export type TaskBrowsersOptions = {
    * a refused open joins no line.
    */
   onSlot?: (taskId: string, slot: BrowserSlot) => void;
+  /**
+   * What that wake said no longer stands - the hold ran out or gave way, or
+   * the task left the line - so one still unread must not be delivered.
+   */
+  onSlotEnded?: (taskId: string, once: string) => void;
   /** Whether that wake would arrive now; yes when absent. */
   slotWakes?: () => boolean;
   max?: number;

@@ -56,8 +56,11 @@ export type KeptPages = {
   remove: (taskId: string) => void;
   /** When the task joined the wait list, or nothing when it has no place there. */
   waiting: (taskId: string) => number | undefined;
-  /** Keeps the task's place in line, or with no time drops it; the stopped page stays. */
-  setWaiting: (taskId: string, since: number | undefined) => void;
+  /**
+   * Keeps the task's place in line, or with no time drops it; the stopped page
+   * stays. False when the disk did not take the change.
+   */
+  setWaiting: (taskId: string, since: number | undefined) => boolean;
 };
 
 export function keptPagesIn(folderOf: (taskId: string) => string | undefined): KeptPages {
@@ -73,26 +76,29 @@ export function keptPagesIn(folderOf: (taskId: string) => string | undefined): K
       return undefined;
     }
   };
-  /** The file whole, or no file once it would keep nothing. */
-  const save = (taskId: string, file: KeptFile): void => {
+  /** The file whole, or no file once it would keep nothing; false when the disk did not take it. */
+  const save = (taskId: string, file: KeptFile): boolean => {
     const folder = folderOf(taskId);
-    if (!folder) return;
+    // With no folder nothing is kept: only a place that had to be is lost.
+    if (!folder) return !file.waiting;
     try {
       const path = join(folder, KEPT_PAGE_FILE_NAME);
       if (!file.fact && !file.waiting) {
         rmSync(path, { force: true });
-        return;
+        return true;
       }
       mkdirSync(folder, { recursive: true, mode: 0o700 });
       const next = `${path}.next`;
       writeFileSync(next, `${JSON.stringify(file)}\n`, { mode: 0o600 });
       chmodSync(next, 0o600);
       renameSync(next, path);
+      return true;
     } catch (error) {
       // After a restart the task then reads as it was kept before: its page or place may be old.
       console.warn(
         `[task-browser] could not keep a task's browser file: ${error instanceof Error ? error.message : String(error)}`,
       );
+      return false;
     }
   };
   return {
@@ -113,7 +119,7 @@ export function keptPagesIn(folderOf: (taskId: string) => string | undefined): K
     waiting: (taskId) => load(taskId)?.waiting?.since,
     setWaiting: (taskId, since) => {
       const { waiting: _before, ...page } = load(taskId) ?? {};
-      save(taskId, { ...page, ...(since === undefined ? {} : { waiting: { since } }) });
+      return save(taskId, { ...page, ...(since === undefined ? {} : { waiting: { since } }) });
     },
   };
 }

@@ -17,6 +17,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
+  fakeQueuedSteerCrewmate,
   intentOf,
   setup,
   tick,
@@ -82,11 +83,13 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
       /** Whether the browser uses a save its crewmate's word can mark. */
       marks?: boolean;
       grant?: () => Promise<{ ok: true } | { ok: false; text: string }>;
+      /** The crewmate's backend, when a case needs one that takes no words mid-turn. */
+      crewmate?: ReturnType<typeof fakeCrewmate>;
       /** A read-only check whose deliverable is an answer (INF-1317), not a booking. */
       readOnly?: boolean;
     } = {},
   ) {
-    const crewmate = fakeCrewmate();
+    const crewmate = answers.crewmate ?? fakeCrewmate();
     const held = { current: false };
     /** The task's browser fact as the stand-in holds it now; a case moves it. */
     const shown: { fact: TaskBrowserFact | undefined } = { fact: OPEN };
@@ -830,13 +833,37 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     h.supervisor.cardActions.browserSlot(h.taskId, slot);
     await tick();
     expect(h.crewmate.promptCalls.slice(prompts)).toEqual([
-      renderWake({ facts: { kind: "browser-slot", held: true } }),
+      renderWake({ facts: { kind: "browser-slot", held: true, offer: slot.once } }),
     ]);
     expect(h.inbox.woken(h.taskId, slot.once)).toBe(true);
     await h.endTurn();
     h.supervisor.cardActions.browserSlot(h.taskId, slot);
     await tick();
     expect(h.crewmate.promptCalls).toHaveLength(prompts + 1);
+  });
+
+  // The captain's ask that a hold last 5 minutes: a wake nobody read yet must not outlive it.
+  // An end may be heard before its wake, as from a computer whose messages cross.
+  it.each([
+    ["its end follows it", ["wake 1", "end 1"], []],
+    ["its end is heard first", ["end 1", "wake 1"], []],
+    ["a later wake replaces it", ["wake 1", "wake 2"], [2]],
+  ])("delivers only a browser wake whose words still stand when %s", async (_how, heard, said) => {
+    // Its turn runs on and takes no words mid-turn, so a wake waits unread.
+    const h = await crewmateWithBrowser({ crewmate: fakeQueuedSteerCrewmate() });
+    const prompts = h.crewmate.promptCalls.length;
+    const once = (n: number) => `browser-slot:run-1:t5:${n}`;
+    for (const step of heard) {
+      const [what, n] = step.split(" ") as [string, string];
+      const name = once(Number(n));
+      if (what === "end") h.supervisor.cardActions.browserSlotEnded(h.taskId, name);
+      else h.supervisor.cardActions.browserSlot(h.taskId, { held: true, once: name });
+      await tick();
+    }
+    await h.endTurn();
+    expect(h.crewmate.promptCalls.slice(prompts)).toEqual(
+      said.map((n) => renderWake({ facts: { kind: "browser-slot", held: true, offer: once(n) } })),
+    );
   });
 
   // The captain's words on INF-155's sign-in card: "i clicked "open browser",

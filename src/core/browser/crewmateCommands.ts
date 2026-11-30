@@ -420,7 +420,12 @@ function loadLead(browser: Browser, outcome: HostLoadOutcome, done: string, href
 export class CrewmateCommands {
   constructor(private readonly core: BrowsersCore) {}
 
-  async navigate(taskId: string, input: BrowserNavigateInput): Promise<BrowserAnswer> {
+  /** `closedSince` says whether the task closed since this open was asked for. */
+  async navigate(
+    taskId: string,
+    input: BrowserNavigateInput,
+    closedSince: () => boolean,
+  ): Promise<BrowserAnswer> {
     const given = [input.url, input.go, input.page].filter((value) => value !== undefined).length;
     if (given !== 1) {
       return invalid(
@@ -465,6 +470,8 @@ export class CrewmateCommands {
     }
     // The list as it stands now: one the captain just allowed opens at once.
     await this.core.readSites(taskId);
+    // Nothing is awaited from here to the slot, so a closed task takes none and no place in line.
+    if (closedSince()) return refused("This task closed, so no browser opens for it.");
     const check = checkOpenable(input.url as string, (host) => this.core.listed(host));
     if (!check.ok) return refused(check.reason);
     let browser = this.core.browsers.get(taskId);
@@ -472,17 +479,18 @@ export class CrewmateCommands {
     const site = browser ? siteOf(addressOf(browser, browser.current)) : undefined;
     let fresh = "";
     if (!browser) {
-      const blocked = this.core.slots.refusal(taskId);
-      if (blocked) {
-        const inLine = this.core.slots.join(taskId);
+      const slot = this.core.slots.take(taskId);
+      if (typeof slot === "string") {
+        const line = this.core.slots.join(taskId);
         const count = NUMBER_WORDS[this.core.max] ?? String(this.core.max);
-        return refused(noSlotWords({ count, computer: HERE.this, why: blocked, inLine }));
+        return refused(noSlotWords({ count, computer: HERE.this, why: slot, line }));
       }
       const why = this.core.stopped.get(taskId);
       browser = await this.core.start(
         taskId,
         check.url.href,
         `opened its browser at ${check.url.origin}`,
+        { slot },
       );
       if (!browser)
         return refused(`${HERE.This} could not open a browser for this task right now.`);

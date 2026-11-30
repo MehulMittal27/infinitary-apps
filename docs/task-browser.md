@@ -30,7 +30,7 @@ The command is granted where the browser binds (`CrewSupervisor.browserHooks`): 
 The browser stays open across the crewmate's turns.
 It stops on `infinitary-browser-axi stop`, on the captain's Stop browser, when its task closes done or dropped (except a browser the captain's own click on a page from the project started, which is the captain's, below), after half an hour with no command while nobody watches it and the captain does not hold it, when its page stops working, or when the app quits.
 Whatever stopped it is told to the crewmate once, and the next open is a fresh browser, signed in only where the task may still use a kept sign-in ("What a task keeps").
-At most four task browsers run on this Mac at once; the next one is refused in words and waits in line ("Waiting for a free browser"), and none is stopped to make room.
+At most four task browsers run on this Mac at once, those still opening counted; the next one is refused in words and waits in line ("Waiting for a free browser"), and none is stopped to make room.
 One command runs at a time per task, in the order they came, and each answers within 30 seconds, in words when the page did not finish.
 
 `TaskBrowsers` (`src/core/browser/taskBrowsers.ts`) is the one owner of every task browser and every word a crewmate reads from one.
@@ -45,12 +45,18 @@ The refusal says the task is in line and will be woken when a browser frees and 
 Each time a slot frees, however its browser stopped, it is held for 5 minutes (`SLOT_HOLD_MS`) for the task first in line that holds none, and that task's crewmate is woken once with a `browser-slot` wake through its durable inbox, named for that hold (`browser-slot:<session>:<task>:<n>`).
 While it is held, another crewmate's open that would need it is refused and joins the list behind.
 A hold that runs out takes its task out of the list and passes the slot to the next; a later refused open joins at the end.
+What a wake said ends with its hold, and with its task's place: the home then withdraws the wake if no turn has read it (`onSlotEnded`), and sends none it has already heard the end of.
+A task's newest wake replaces one still unread, which is how a restart's wakes replace those the last run left.
+A wake already handed to a turn is not taken back; its words count the 5 minutes from when it was sent.
 The captain's own opens ignore every hold and are refused only with four browsers open or opening.
 When one takes a held slot, the newest hold gives way: that task keeps its place, and is woken again when a slot is next held for it.
-A task leaves the list when it closes, or when a browser of its own opens by any way but the captain's click on a page from the project, which is the captain's browser, not the crewmate's.
-A browser takes its slot as it starts to open, so opens that arrive together never run a fifth.
+A task leaves the list when it closes, when it moves to another computer, or when a browser of its own opens by any way but the captain's click on a page from the project, which is the captain's browser, not the crewmate's.
+Every open that starts a browser - a crewmate's, Open again and the captain's page from the project - checks for a slot and takes it in one step (`SlotLine.take`), before anything it waits on, so opens that arrive together never run a fifth.
+An open asked for before its task closed takes no slot and no place after it.
 Each place is kept in the task's `browser.json` ("After a restart"), as `waiting.since`: the earliest is first.
 Every change to the list is made and kept in one synchronous step, so tasks that join or leave at once lose no place.
+A place the disk does not take is not given: the refusal says it could not be saved and that no wake will come.
+A removal the disk does not take is tried again at each later change and at the quit, and that place is not read back meanwhile; one still on disk after a restart wakes its open task once more.
 
 ## Where a page may go
 
@@ -800,7 +806,8 @@ The captain reads and drives it from the home as the captain does one here (`Pla
 - Take control, the captain's input, Return control, Stop browser, Open again, a request card's pause and the task's close are orders to that computer (`browserOrders`, `src/shared/workBrowsers.ts`), answered there by the same rules.
   Out of reach, each is refused in words and nothing is done.
 - What that computer has the home do once - a line on the task's timeline, the crewmate's wake on a return - arrives as a work request that the conversation's ledger answers once (`inf:work:browser-event`, `docs/helper.md` "Holding a conversation").
-  It keeps its own wait list ("Waiting for a free browser"), and a waiting task's wake arrives as the `slot` event; that computer keeps the list only for a home that lists the `browser-slot-wake` change, so with an older home a refused open says to try again later and promises no wake.
+  It keeps its own wait list ("Waiting for a free browser"), and a waiting task's wake arrives as the `slot` event; a wake whose words ended arrives as `slot-ended`; that computer keeps the list only for a home that lists the `browser-slot-wake` change, so with an older home a refused open says to try again later and promises no wake.
+  Both events, and `unanswered`, are checked against the home's list as each connection sends them, so a request kept across a reconnect never reaches an older home (`HomeLink.ask`).
   Its stopped pages are kept in each task's folder there, and a page nothing answers at is checked there; the crewmate's wake for it arrives as the `unanswered` event, which that computer sends only to a home that lists the `page-unanswered` change, so an older home wakes nobody.
 - That computer keeps its own signed-in sites, in its own kept profile and its own `WebSignIns`, and nothing of a sign-in crosses between computers (`kept-sign-ins`, `src/shared/contract-changes/`).
   A crewmate's sign-in request there reaches the home on its card with its mark (`signIn` on `browserHandoff`, `browser-sign-in-mark`), and the home's request card pause sends it back, so the captain's take opens that computer's kept profile; a home without the change drops the mark, and that sign-in ends with the browser.

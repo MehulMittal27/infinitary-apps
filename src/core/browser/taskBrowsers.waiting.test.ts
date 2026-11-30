@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { harness } from "../../../tests/helpers/taskBrowserStandIn";
+import { flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
 import { keptPagesIn } from "./keptPages";
 import type { ProjectServer } from "./projectServer";
 import { SLOT_HOLD_MS } from "./slotLine";
@@ -47,7 +47,7 @@ describe("a refused open waits in line", () => {
     const refusal = await open(h, "t5");
     expect(refusal.refused).toBe("refused");
     expect(refusal.text).toBe(
-      "Four task browsers are already open on this computer, the most it runs at once. This task is in line and you will be woken when a browser frees and its turn comes. Do other work or end your turn meanwhile.",
+      "Four task browsers are already open or opening on this computer, the most it runs at once. This task is in line and you will be woken when a browser frees and its turn comes. Do other work or end your turn meanwhile.",
     );
     expect(h.slots).toEqual([]);
     await stop(h, "t1");
@@ -173,7 +173,7 @@ describe("a refused open waits in line", () => {
     const h = await full();
     expect(await h.browsers.openPage("t9", PAGE)).toEqual({
       ok: false,
-      text: "Four task browsers are already open on this computer. Stop one, then press the button again.",
+      text: "Four task browsers are already open or opening on this computer. Stop one, then press the button again.",
     });
   });
 
@@ -183,6 +183,113 @@ describe("a refused open waits in line", () => {
     const answers = await Promise.all([open(h, "t4"), open(h, "t5"), open(h, "t6")]);
     expect(h.browsers.openCount).toBe(4);
     expect(answers.map((answer) => answer.refused)).toEqual([undefined, "refused", "refused"]);
+  });
+
+  // The captain's ask to keep the limit of 4: an open still on its way fills its slot.
+  it("counts the captain's open still starting against a crewmate's open beside it", async () => {
+    let serving = () => {};
+    const slow = new Promise<void>((resolve) => {
+      serving = resolve;
+    });
+    const h = harness({
+      session: "run-1",
+      serve: async (folder) => {
+        await slow;
+        return serve(folder);
+      },
+    });
+    for (const task of ["t1", "t2", "t3"]) await open(h, task);
+    const captains = h.browsers.openPage("t9", PAGE);
+    const crewmates = await open(h, "t4");
+    expect(crewmates.text).toContain("Four task browsers are already open or opening");
+    expect(h.browsers.isWaiting("t4")).toBe(true);
+    serving();
+    expect((await captains).ok).toBe(true);
+    expect(h.browsers.openCount).toBe(4);
+  });
+
+  it("gives back the slot of a captain's open whose files could not be served", async () => {
+    const h = harness({
+      serve: async () => {
+        throw new Error("No port is free.");
+      },
+    });
+    for (const task of ["t1", "t2", "t3"]) await open(h, task);
+    expect((await h.browsers.openPage("t9", PAGE)).ok).toBe(false);
+    expect((await open(h, "t4")).text).toContain("Opened");
+  });
+
+  // The captain's ask that a held slot last 5 minutes: past it, the unread wake's words are untrue.
+  it.each([
+    ["its 5 minutes run out", async (h: Harness) => h.fire(SLOT_HOLD_MS)],
+    ["the captain's own open takes it", async (h: Harness) => h.browsers.openPage("t9", PAGE)],
+    ["its task closes", async (h: Harness) => h.browsers.closeTask("t5")],
+    ["its own browser opens", async (h: Harness) => open(h, "t5")],
+  ])("ends the wake that offered a held slot once %s", async (_how, over) => {
+    const h = await full();
+    await open(h, "t5");
+    await stop(h, "t1");
+    expect(h.slotsEnded).toEqual([]);
+    await over(h);
+    expect(h.slotsEnded).toEqual([{ taskId: "t5", once: "browser-slot:run-1:t5:1" }]);
+  });
+
+  // The captain's ask that a task that closes leave the list.
+  it("takes no slot and no place for an open its task's close overtook", async () => {
+    let listed: Promise<readonly string[]> = Promise.resolve([]);
+    const h = await full({ privateSites: () => listed });
+    let answerList = () => {};
+    listed = new Promise((resolve) => {
+      answerList = () => resolve([]);
+    });
+    const pending = open(h, "t5");
+    await flush();
+    h.browsers.closeTask("t5");
+    answerList();
+    expect((await pending).text).toBe("This task closed, so no browser opens for it.");
+    expect(h.browsers.isWaiting("t5")).toBe(false);
+    await stop(h, "t1");
+    expect(h.slots).toEqual([]);
+    expect((await open(h, "t6")).text).toContain("Opened");
+  });
+
+  // The captain's ask that the list be durable: a refusal promises no wake it could lose.
+  it("promises no wake when the place cannot be saved", async () => {
+    const blocked = join(scratchDir("infinitary-browser-line-"), "a-file");
+    writeFileSync(blocked, "");
+    const h = await full({ keptPages: keptPagesIn((task) => join(blocked, task)) });
+    expect((await open(h, "t5")).text).toBe(
+      "Four task browsers are already open or opening on this computer, the most it runs at once. This task could not be put in line, because its place could not be saved, so no wake will come. Try again later, or carry on without it.",
+    );
+    expect(h.browsers.isWaiting("t5")).toBe(false);
+    await stop(h, "t1");
+    expect(h.slots).toEqual([]);
+  });
+
+  // The captain's ask that a task that opens leave the list, on a disk that refuses for a while.
+  it("never reads back a place it could not remove, and removes it once the disk takes it", async () => {
+    const folders = scratchDir("infinitary-browser-line-");
+    const real = keptPagesIn((task) => join(folders, task));
+    let broken = false;
+    const h = await full({
+      keptPages: {
+        ...real,
+        setWaiting: (task, since) => !broken && real.setWaiting(task, since),
+      },
+    });
+    await open(h, "t5");
+    await open(h, "t6");
+    await stop(h, "t1");
+    broken = true;
+    await open(h, "t5");
+    expect(h.browsers.isWaiting("t5")).toBe(false);
+    expect(real.waiting("t5")).toEqual(expect.any(Number));
+    h.browsers.resumeWaiting(["t5"]);
+    expect(h.browsers.isWaiting("t5")).toBe(false);
+    broken = false;
+    await stop(h, "t2");
+    expect(real.waiting("t5")).toBeUndefined();
+    expect(woken(h)).toEqual(["t5", "t6"]);
   });
 
   it("keeps both places when two tasks join at once", async () => {

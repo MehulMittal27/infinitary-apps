@@ -1134,6 +1134,10 @@ export class CardActions {
     this.browsers.browserSlot(taskId, slot);
   }
 
+  browserSlotEnded(taskId: string, once: string): void {
+    this.browsers.browserSlotEnded(taskId, once);
+  }
+
   holdReturnWords(taskId: string, words: string | null): void {
     this.browsers.holdReturnWords(taskId, words);
   }

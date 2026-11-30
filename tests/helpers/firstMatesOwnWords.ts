@@ -50,7 +50,7 @@ export function ownWords(here: string) {
   return {
     note: `Your sign-in was not used for "Sign up on the harbour site": No sign-in for harbour.example is kept on ${here}. Its browser is still paused for you.`,
     openPage: `This task runs on another computer, so its project's page does not open on ${here}.`,
-    reopen: `Four task browsers are already open on ${here}. Stop one, then open this again.`,
+    reopen: `Four task browsers are already open or opening on ${here}. Stop one, then open this again.`,
     stop: `${here === HERE.this ? HERE.This : here} keeps no task browsers.`,
   };
 }

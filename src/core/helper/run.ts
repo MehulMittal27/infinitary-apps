@@ -233,7 +233,12 @@ export type StartHelperOptions = {
     placedClaudePolicy?: string;
     load?: LoadLine;
     leftBehind?: LeftBehindHere;
-    ask: (channel: WorkInvokeChannel, args: unknown, signal?: AbortSignal) => Promise<unknown>;
+    ask: (
+      channel: WorkInvokeChannel,
+      args: unknown,
+      signal?: AbortSignal,
+      sends?: () => boolean,
+    ) => Promise<unknown>;
     tell: (channel: WorkInvokeChannel, args: unknown) => Promise<unknown>;
     browser?: ComputerBrowserParts;
     accounts: () => Promise<ComputerAccounts>;
@@ -575,7 +580,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
           ...(placedClaudePolicy ? { placedClaudePolicy } : {}),
           load: loadLine,
           leftBehind,
-          ask: (channel, args, signal) => link.ask(channel, args, signal),
+          ask: (channel, args, signal, sends) => link.ask(channel, args, signal, sends),
           // A browser's fact and pictures go once, while the home is in reach.
           tell: (channel, args) => link.invoke(channel, args),
           ...(options.browser

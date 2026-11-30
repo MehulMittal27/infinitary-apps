@@ -185,7 +185,12 @@ export async function startConversations(options: {
   load?: import("../placed/loadLine").LoadLine;
   /** What this computer's finished tasks left, which a cleanup look acts on (docs/leftover-programs.md). */
   leftBehind?: import("../tasks/leftBehind").LeftBehindHere;
-  ask: (channel: WorkInvokeChannel, args: unknown, signal?: AbortSignal) => Promise<unknown>;
+  ask: (
+    channel: WorkInvokeChannel,
+    args: unknown,
+    signal?: AbortSignal,
+    sends?: () => boolean,
+  ) => Promise<unknown>;
   /** Asks the home once, while it is in reach, and never again; a task browser's fact and pictures ride it. */
   tell?: (channel: WorkInvokeChannel, args: unknown) => Promise<unknown>;
   /** This computer's browser engine and command process; absent, it keeps no task browsers. */

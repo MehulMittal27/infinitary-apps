@@ -1,20 +1,25 @@
 import { browserCommand } from "../browser/commandWords";
 
-/** The refusal of an open with no slot for it; `inLine` promises the wake only where one comes. */
+/** The refusal of an open with no slot for it; only a task that took a place is promised a wake. */
 export function noSlotWords(facts: {
   /** The most browsers the computer runs at once, as a word. */
   count: string;
   computer: string;
   why: "full" | "held";
-  inLine: boolean;
+  line: "joined" | "unsaved" | "unwoken";
 }): string {
   const taken =
     facts.why === "full"
-      ? `${facts.count} task browsers are already open on ${facts.computer}, the most it runs at once.`
+      ? `${facts.count} task browsers are already open or opening on ${facts.computer}, the most it runs at once.`
       : `No task browser is free for this task on ${facts.computer}: it runs ${facts.count.toLowerCase()} at once, and what is free is held for tasks ahead in line.`;
-  return facts.inLine
-    ? `${taken} This task is in line and you will be woken when a browser frees and its turn comes. Do other work or end your turn meanwhile.`
-    : `${taken} Try again later, or carry on without it.`;
+  if (facts.line === "joined") {
+    return `${taken} This task is in line and you will be woken when a browser frees and its turn comes. Do other work or end your turn meanwhile.`;
+  }
+  const unsaved =
+    facts.line === "unsaved"
+      ? " This task could not be put in line, because its place could not be saved, so no wake will come."
+      : "";
+  return `${taken}${unsaved} Try again later, or carry on without it.`;
 }
 
 /**

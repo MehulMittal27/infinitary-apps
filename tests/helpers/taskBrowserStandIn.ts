@@ -367,6 +367,8 @@ export function harness(
   const unanswered: { taskId: string; unanswered: PageUnanswered }[] = [];
   /** Each waiting task's wake, as its crewmate would be sent it. */
   const slots: { taskId: string; slot: BrowserSlot }[] = [];
+  /** Each wake whose words stopped standing, by its name. */
+  const slotsEnded: { taskId: string; once: string }[] = [];
   const pending: { ms: number; fn: () => void; cancelled: boolean }[] = [];
   const evidence = scratchDir("infinitary-browser-");
   /** Each browser's connection guard, as the stand-in for the real one on loopback. */
@@ -407,6 +409,7 @@ export function harness(
     onReturned: (taskId, wake) => returned.push({ taskId, returned: wake }),
     onUnanswered: (taskId, wake) => unanswered.push({ taskId, unanswered: wake }),
     onSlot: (taskId, slot) => slots.push({ taskId, slot }),
+    onSlotEnded: (taskId, once) => slotsEnded.push({ taskId, once }),
     // A unit test never reaches a real port: unknown changes nothing.
     probe: options.probe ?? (async () => "unknown"),
     ...(options.keptPages ? { kept: options.keptPages } : {}),
@@ -462,6 +465,7 @@ export function harness(
     returned,
     unanswered,
     slots,
+    slotsEnded,
     guards,
     kept,
   };

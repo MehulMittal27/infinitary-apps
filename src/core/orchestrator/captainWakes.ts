@@ -223,6 +223,8 @@ export type CaptainFacts =
       kind: "browser-slot";
       /** A slot is held for it from now; otherwise it only keeps its place. */
       held: boolean;
+      /** The wake's own name, by which one still unread is withdrawn once its words no longer stand. */
+      offer: string;
     }
   | {
       /**

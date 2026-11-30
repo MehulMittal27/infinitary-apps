@@ -99,6 +99,8 @@ export type PlacedBrowsersOptions = {
   onUnanswered?: (taskId: string, unanswered: PageUnanswered) => void;
   /** A task there has its turn for a browser, or keeps its place: its crewmate's wake. */
   onSlot?: (taskId: string, slot: BrowserSlot) => void;
+  /** That wake's words no longer stand there. */
+  onSlotEnded?: (taskId: string, once: string) => void;
   now?: () => number;
   log?: (line: string) => void;
 };
@@ -176,6 +178,9 @@ export class PlacedBrowsers implements PlacedBrowserSink {
         return;
       case "slot":
         this.options.onSlot?.(task, { held: event.held, once: event.once });
+        return;
+      case "slot-ended":
+        this.options.onSlotEnded?.(task, event.once);
         return;
       case "sign-in":
         // A retired copy from an older computer: nothing on this Mac keeps one.
@@ -840,6 +845,11 @@ export class HomeBrowsers {
   /** Whether the task is in line for a browser on this Mac; a computer that runs work keeps its own line. */
   isWaiting(taskId: string): boolean {
     return this.local.isWaiting(taskId);
+  }
+
+  /** The task no longer runs on this Mac, so it leaves this Mac's line. */
+  leaveLine(taskId: string): void {
+    this.local.leaveLine(taskId);
   }
 
   /** A new run of this Mac's browsers: these tasks of its own that were in line are woken. */

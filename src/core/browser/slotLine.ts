@@ -6,7 +6,9 @@
  * a restart, which ends every browser, each is woken again.
  *
  * Every change is made and kept in one synchronous step, so two tasks that
- * join or leave at once never lose each other's place.
+ * join or leave at once never lose each other's place, and a slot is checked
+ * and taken in one, so opens that wait on something afterwards never pass the
+ * limit together.
  */
 import type { KeptPages } from "./keptPages";
 
@@ -25,6 +27,8 @@ type Place = {
   since: number;
   /** Ends the hold's clock; present while a slot is held for this task. */
   release?: (() => void) | undefined;
+  /** The name of the last wake sent for this place, while what it says still stands. */
+  offer?: string | undefined;
 };
 
 export type SlotLineOptions = {
@@ -38,14 +42,18 @@ export type SlotLineOptions = {
   kept?: Pick<KeptPages, "waiting" | "setWaiting"> | undefined;
   /** Wakes a waiting task's crewmate; with none, no task joins. */
   wake?: ((taskId: string, slot: BrowserSlot) => void) | undefined;
+  /** What a wake said no longer stands, so one still unread must not be delivered. */
+  ended?: ((taskId: string, once: string) => void) | undefined;
   /** Whether a wake would arrive now; yes when absent. */
   wakes?: (() => boolean) | undefined;
 };
 
 export class SlotLine {
   private readonly places = new Map<string, Place>();
-  /** The tasks whose browser is starting, which takes its slot before it is open. */
+  /** The tasks whose browser is on its way, which takes its slot before it is open. */
   private readonly opening: string[] = [];
+  /** Places left that the disk still holds: never read back, and removed again at each change. */
+  private readonly unremoved = new Set<string>();
   private last = 0;
   private sent = 0;
   private closed = false;
@@ -57,50 +65,57 @@ export class SlotLine {
   }
 
   /**
-   * Why a new browser may not start for the task now: every slot is open or
-   * opening, or what is free is held for other tasks. The captain's own open
-   * passes every hold.
+   * Takes a slot for a new browser of the task, or says why none may start:
+   * every slot is open or opening, or what is free is held for other tasks.
+   * The captain's own open passes every hold. Call the answer once the open
+   * has ended, with a browser or without; calling it again does nothing.
    */
-  refusal(taskId: string, captain = false): "full" | "held" | undefined {
+  take(taskId: string, captain = false): "full" | "held" | (() => void) {
     const used = this.used();
     if (used >= this.options.max) return "full";
-    if (captain || this.places.get(taskId)?.release) return undefined;
-    return used + this.reserved() < this.options.max ? undefined : "held";
-  }
-
-  /** The task's browser is starting; call the answer when that ends, opened or not. */
-  starting(taskId: string): () => void {
+    const passes = captain || this.places.get(taskId)?.release !== undefined;
+    if (!passes && used + this.reserved() >= this.options.max) return "held";
     this.opening.push(taskId);
+    let taken = true;
     return () => {
+      if (!taken) return;
+      taken = false;
       this.opening.splice(this.opening.indexOf(taskId), 1);
       this.settle();
     };
   }
 
-  /** A refused task takes its place, or keeps the one it has; false when no wake would reach it. */
-  join(taskId: string): boolean {
-    if (!this.waking()) return false;
+  /**
+   * A refused task takes its place, or keeps the one it has. It has none when
+   * no wake would reach it, or when the place could not be saved.
+   */
+  join(taskId: string): "joined" | "unsaved" | "unwoken" {
+    if (!this.waking()) return "unwoken";
     if (!this.places.has(taskId)) {
       // A place kept from before this run read the line is still the task's.
-      const kept = this.options.kept?.waiting(taskId);
+      const kept = this.kept(taskId);
       const since = kept ?? Math.max(this.options.now(), this.last + 1);
+      if (kept === undefined && this.options.kept) {
+        if (!this.options.kept.setWaiting(taskId, since)) return "unsaved";
+        this.unremoved.delete(taskId);
+      }
       this.last = Math.max(this.last, since);
       this.places.set(taskId, { since });
-      if (kept === undefined) this.options.kept?.setWaiting(taskId, since);
     }
     this.settle();
-    return true;
+    return "joined";
   }
 
-  /** The task leaves: its browser opened, its hold ran out, or it closed. */
+  /** The task leaves: its browser opened, its hold ran out, it closed or it moved away. */
   leave(taskId: string): void {
     const place = this.places.get(taskId);
-    place?.release?.();
     this.places.delete(taskId);
-    // A place kept but not yet read by this run goes too.
-    if (place || this.options.kept?.waiting(taskId) !== undefined) {
-      this.options.kept?.setWaiting(taskId, undefined);
+    if (place) {
+      this.unhold(taskId, place);
+      this.retract(taskId, place);
     }
+    // A place kept but not yet read by this run goes too.
+    if (place || this.kept(taskId) !== undefined) this.erase(taskId);
     if (place) this.settle();
   }
 
@@ -113,7 +128,7 @@ export class SlotLine {
     if (!this.waking()) return;
     const found = new Set<string>();
     for (const taskId of taskIds) {
-      const since = this.options.kept?.waiting(taskId);
+      const since = this.kept(taskId);
       if (since === undefined || this.places.has(taskId)) continue;
       this.places.set(taskId, { since });
       this.last = Math.max(this.last, since);
@@ -121,7 +136,7 @@ export class SlotLine {
     }
     this.settle();
     for (const [taskId, place] of this.inOrder()) {
-      if (found.has(taskId) && !place.release) this.send(taskId, false);
+      if (found.has(taskId) && !place.release) this.send(taskId, place, false);
     }
   }
 
@@ -131,17 +146,20 @@ export class SlotLine {
    * held for the next task in line.
    */
   settle(): void {
+    this.eraseAgain();
     if (this.closed) return;
     const { open, max } = this.options;
-    const held: Place[] = [];
+    const held: [string, Place][] = [];
     for (const [taskId, place] of this.inOrder()) {
       if (!place.release) continue;
       // A task with a browser open fills a slot of its own, so it holds none besides.
-      if (open.has(taskId)) this.unhold(place);
-      else held.push(place);
+      if (open.has(taskId)) this.unhold(taskId, place);
+      else held.push([taskId, place]);
     }
     // Open browsers alone decide: a start that fails takes no task's hold.
-    while (held.length > 0 && open.size + held.length > max) this.unhold(held.pop() as Place);
+    while (held.length > 0 && open.size + held.length > max) {
+      this.unhold(...(held.pop() as [string, Place]));
+    }
     if (!this.waking()) return;
     // Read afresh for each hold: a wake may change the line before the next.
     while (this.used() + this.reserved() < max) {
@@ -151,33 +169,67 @@ export class SlotLine {
       if (!next) return;
       const [taskId, place] = next;
       place.release = this.options.timer(SLOT_HOLD_MS, () => this.leave(taskId));
-      this.send(taskId, true);
+      this.send(taskId, place, true);
     }
   }
 
-  /** The app quits: no hold's clock runs on, and every kept place stays for the next start. */
+  /**
+   * The app quits: no hold's clock runs on, and every kept place stays for the
+   * next start, whose wakes replace any this run's left unread.
+   */
   close(): void {
     this.closed = true;
-    for (const place of this.places.values()) this.unhold(place);
+    for (const place of this.places.values()) {
+      place.release?.();
+      place.release = undefined;
+    }
+    this.eraseAgain();
   }
 
   private waking(): boolean {
     return !this.closed && this.options.wake !== undefined && this.options.wakes?.() !== false;
   }
 
-  private unhold(place: Place): void {
-    place.release?.();
+  /** Ends a hold, and with it what the wake that offered it said. */
+  private unhold(taskId: string, place: Place): void {
+    if (!place.release) return;
+    place.release();
     place.release = undefined;
+    this.retract(taskId, place);
   }
 
-  private send(taskId: string, held: boolean): void {
+  private retract(taskId: string, place: Place): void {
+    const { offer } = place;
+    if (offer === undefined) return;
+    place.offer = undefined;
+    this.options.ended?.(taskId, offer);
+  }
+
+  private send(taskId: string, place: Place, held: boolean): void {
+    this.retract(taskId, place);
     this.sent += 1;
     const once = `browser-slot:${this.options.session}:${taskId}:${this.sent}`;
+    place.offer = once;
     this.options.wake?.(taskId, { held, once });
   }
 
+  private kept(taskId: string): number | undefined {
+    return this.unremoved.has(taskId) ? undefined : this.options.kept?.waiting(taskId);
+  }
+
+  private erase(taskId: string): void {
+    if (this.options.kept?.setWaiting(taskId, undefined) === false) this.unremoved.add(taskId);
+    else this.unremoved.delete(taskId);
+  }
+
+  private eraseAgain(): void {
+    for (const taskId of [...this.unremoved]) this.erase(taskId);
+  }
+
   private used(): number {
-    return this.options.open.size + this.opening.length;
+    const { open } = this.options;
+    // A start's own browser is open a moment before the start ends.
+    return open.size + this.opening.filter((taskId) => !open.has(taskId)).length;
   }
 
   /** Held slots no browser has yet begun to fill. */

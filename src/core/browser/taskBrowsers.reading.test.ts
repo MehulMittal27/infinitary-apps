@@ -887,7 +887,7 @@ describe("a task's own browser", () => {
       await browsers.forTask(task).navigate({ url: "http://localhost:5173/" });
     }
     const fifth = await browsers.forTask("t5").navigate({ url: "http://localhost:5173/" });
-    expect(fifth.text).toContain("Four task browsers are already open on this computer");
+    expect(fifth.text).toContain("Four task browsers are already open or opening on this computer");
     expect(pages).toHaveLength(4);
     expect(pages.every((page) => !page.closed)).toBe(true);
     browsers.closeTask("t2");

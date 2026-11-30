@@ -14,7 +14,11 @@ import { keptPagesIn } from "../browser/keptPages";
 import { PageStarts } from "../browser/pageStarts";
 import { type BrowserFrameSink, type CrewmateBrowser, TaskBrowsers } from "../browser/taskBrowsers";
 import { WebSignIns } from "../browser/webSignIns";
-import { contractChange, listsChange } from "../connection/contractChanges";
+import {
+  type ContractChangeName,
+  contractChange,
+  listsChange,
+} from "../connection/contractChanges";
 import type { TaskFiles } from "../files/taskFiles";
 import type { HostBrowserFrame, HostChildSpawner, HostTaskBrowser } from "../host";
 import type { TaskIntegrations } from "../integrations";
@@ -81,7 +85,12 @@ export type ComputerBrowsersOptions = {
   /** Asked once, while the home is in reach, and never again (`HomeLink.invoke`). */
   tell: (channel: WorkInvokeChannel, args: unknown) => Promise<unknown>;
   /** Asked until the home answers, under one call id (`HomeLink.ask`). */
-  ask: (channel: WorkInvokeChannel, args: unknown) => Promise<unknown>;
+  ask: (
+    channel: WorkInvokeChannel,
+    args: unknown,
+    signal?: AbortSignal,
+    sends?: () => boolean,
+  ) => Promise<unknown>;
   /** How a guard resolves a name; the system's resolver when absent. */
   lookup?: GuardLookup;
   /** Where this computer keeps its list of signed-in sites; with none, it keeps none. */
@@ -98,6 +107,13 @@ const PAGE_UNANSWERED = contractChange("page-unanswered");
 /** A home that wakes a task in line for a browser (`browser-slot-wake.md`). */
 const BROWSER_SLOT_WAKE = contractChange("browser-slot-wake");
 
+/** The events only a home that lists their change takes. */
+const EVENT_CHANGES: Partial<Record<BrowserOrderEvent["kind"], ContractChangeName>> = {
+  unanswered: PAGE_UNANSWERED,
+  slot: BROWSER_SLOT_WAKE,
+  "slot-ended": BROWSER_SLOT_WAKE,
+};
+
 export class ComputerBrowsers {
   /** The tasks whose browser has said anything here: the facts the home asks for. */
   private readonly known = new Set<string>();
@@ -108,6 +124,8 @@ export class ComputerBrowsers {
   /** A picture being sent per task, and the newest one that came meanwhile. */
   private readonly sending = new Map<string, { next?: HostBrowserFrame }>();
   private closed = false;
+  /** Each wake still on its way to the home, by its name, to withdraw it from. */
+  private readonly slotAsks = new Map<string, AbortController>();
   /** Whether this run has woken the tasks the last one left in line. */
   private resumed = false;
   readonly browsers: TaskBrowsers;
@@ -144,7 +162,17 @@ export class ComputerBrowsers {
       },
       // A waiting task's wake, only to a home that wakes it: with an older
       // one, a refused open joins no line (`browser-slot-wake.md`).
-      onSlot: (task, slot) => this.event(task, { kind: "slot", ...slot }),
+      onSlot: (task, slot) => {
+        const asked = new AbortController();
+        this.slotAsks.set(slot.once, asked);
+        this.event(task, { kind: "slot", ...slot }, asked.signal);
+      },
+      onSlotEnded: (task, once) => {
+        this.slotAsks.get(once)?.abort();
+        this.slotAsks.delete(once);
+        // The home may have heard the wake already, so it hears its end too.
+        this.event(task, { kind: "slot-ended", once });
+      },
       slotWakes: () => listsChange(options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE),
       // A stopped page is kept in its task's folder here, beside its stops.
       // A page's saved start beside it, run here when nothing answers there.
@@ -448,13 +476,21 @@ export class ComputerBrowsers {
   }
 
   /** Something the home does once for a task's browser, asked until it answers. */
-  private event(task: string | undefined, event: BrowserOrderEvent): void {
+  private event(task: string | undefined, event: BrowserOrderEvent, signal?: AbortSignal): void {
     if (!task) return;
+    const needs = EVENT_CHANGES[event.kind];
     void this.options
-      .ask("inf:work:browser-event", [{ task, callId: randomUUID(), event }])
-      .catch((error: unknown) =>
-        this.options.log(`a browser's ${event.kind} did not reach the home: ${messageOf(error)}`),
-      );
+      .ask(
+        "inf:work:browser-event",
+        [{ task, callId: randomUUID(), event }],
+        signal,
+        // Read again as each connection sends it: the home that welcomes it next may be older.
+        needs ? () => listsChange(this.options.homeChanges?.() ?? null, needs) : undefined,
+      )
+      .catch((error: unknown) => {
+        if (signal?.aborted) return;
+        this.options.log(`a browser's ${event.kind} did not reach the home: ${messageOf(error)}`);
+      });
   }
 }
 
@@ -462,6 +498,7 @@ type BrowserOrderEvent =
   | { kind: "note"; text: string }
   | { kind: "returned"; site: string; after?: string; saved?: true; once: string }
   | { kind: "slot"; held: boolean; once: string }
+  | { kind: "slot-ended"; once: string }
   | {
       kind: "unanswered";
       site: string;

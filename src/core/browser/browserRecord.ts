@@ -168,7 +168,7 @@ export type BrowsersCore = {
   /** Task browsers this Mac runs at once. */
   readonly max: number;
   /** The tasks in line for a browser here, and the slots held for them. */
-  readonly slots: Pick<SlotLine, "refusal" | "join">;
+  readonly slots: Pick<SlotLine, "take" | "join">;
   readonly timer: (ms: number, fn: () => void) => () => void;
   /** The last ref book a task's browsers numbered in this run, or 0. */
   lastBook(taskId: string): number;
@@ -181,7 +181,7 @@ export type BrowsersCore = {
     taskId: string,
     url: string,
     opened: string,
-    options?: { captains?: boolean; kept?: boolean },
+    options: { captains?: boolean; kept?: boolean; slot: () => void },
   ): Promise<Browser | undefined>;
   /** The browser's pages reopen at `url` in the kept profile, or out of it; false when they could not. */
   moveProfile(

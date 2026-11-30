@@ -15,6 +15,8 @@ import { TASK_BROWSER_IDLE_MS } from "./taskBrowsers";
 async function wired() {
   const h = harness();
   const status = new Map<string, TaskRecord["status"]>();
+  /** The computer each moved task is on now. */
+  const moved = new Map<string, string>();
   let listener: ((change: TaskChange) => void) | undefined;
   await openTaskChannel({
     // No task command process: the browsers alone hear the close.
@@ -22,7 +24,10 @@ async function wired() {
     paths: { taskChannelDir: "" },
     axiBinDir: "",
     tasks: {
-      get: (id) => (status.has(id) ? ({ id, status: status.get(id) } as TaskRecord) : undefined),
+      get: (id) =>
+        status.has(id)
+          ? ({ id, status: status.get(id), deviceId: moved.get(id) ?? null } as TaskRecord)
+          : undefined,
       onChange: (next) => {
         listener = next;
         return () => undefined;
@@ -31,11 +36,13 @@ async function wired() {
     jobs: { answering: () => undefined },
     browsers: h.browsers,
   });
+  const change = (id: string) =>
+    listener?.({ seq: 1, taskIds: [id], events: [], removed: [], reset: false });
   const close = (id: string, to: "done" | "dropped") => {
     status.set(id, to);
-    listener?.({ seq: 1, taskIds: [id], events: [], removed: [], reset: false });
+    change(id);
   };
-  return { ...h, status, close };
+  return { ...h, status, moved, change, close };
 }
 
 describe("a closed task's browser", () => {
@@ -75,6 +82,22 @@ describe("a closed task's browser", () => {
     expect(browsers.isWaiting("t5")).toBe(false);
     browsers.stopByCaptain("t1");
     expect(slots.map((wake) => wake.taskId)).toEqual(["t6"]);
+  });
+
+  // The captain's ask that each computer keep its own wait list: a task that moved waits there.
+  it("leaves this computer's line when it moves to another, and the next has its slot", async () => {
+    const { browsers, status, moved, change, slots } = await wired();
+    for (const id of ["t1", "t2", "t3", "t4", "t5", "t6"]) {
+      status.set(id, "active");
+      await browsers.forTask(id).navigate({ url: "http://localhost:5173/" });
+    }
+    browsers.stopByCaptain("t1");
+    expect(slots.map((wake) => wake.taskId)).toEqual(["t5"]);
+    moved.set("t5", "work");
+    change("t5");
+    expect(browsers.isWaiting("t5")).toBe(false);
+    expect(slots.map((wake) => wake.taskId)).toEqual(["t5", "t6"]);
+    expect(slots[1]?.slot.held).toBe(true);
   });
 
   it("still open at the close stops and cannot be opened again", async () => {

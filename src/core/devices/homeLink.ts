@@ -304,6 +304,8 @@ type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => vo
 type Asked = Pending & {
   readonly channel: string;
   readonly args: unknown;
+  /** Whether the home it would go to now takes it; any home when absent. */
+  readonly sends?: (() => boolean) | undefined;
   /** The socket it was last sent on, and the request id it went under there. */
   sentOn: WebSocket | null;
   wireId: number;
@@ -446,8 +448,15 @@ export class HomeLink {
    * the home is out of reach and is asked again on every new connection
    * until the home answers, so its arguments carry the id the home answers
    * a repeat by. An optional signal withdraws it, including from future retries.
+   * `sends` is read before each send, with the welcome that opened the
+   * connection heard: false ends it unsent, for a request only some homes take.
    */
-  ask(channel: string, args: unknown, signal?: AbortSignal): Promise<unknown> {
+  ask(
+    channel: string,
+    args: unknown,
+    signal?: AbortSignal,
+    sends?: () => boolean,
+  ): Promise<unknown> {
     if (this.stopped) return Promise.reject(new HomeLinkStoppedError(false));
     if (signal?.aborted) return Promise.reject(new WorkRequestAbortedError(false, signal.reason));
     return new Promise((resolve, reject) => {
@@ -462,6 +471,7 @@ export class HomeLink {
       const asked: Asked = {
         channel,
         args,
+        sends,
         sentOn: null,
         wireId: 0,
         everSent: false,
@@ -979,6 +989,11 @@ export class HomeLink {
   }
 
   private sendAsked(socket: WebSocket, asked: Asked): void {
+    if (asked.sends?.() === false) {
+      this.asked.delete(asked);
+      asked.reject(new Error("The home that answered does not take this request."));
+      return;
+    }
     asked.wireId = this.nextId++;
     asked.sentOn = socket;
     asked.everSent = true;

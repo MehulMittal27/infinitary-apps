@@ -32,7 +32,7 @@ The browser stops when the crewmate closes it, when you press **Stop browser**, 
 A computer runs at most four task browsers at once.
 When none is free, a crewmate that asks for one waits in that computer's line, first come, first served.
 When one frees, Infinitary wakes the crewmate first in line and holds it for that crewmate for 5 minutes.
-Your own opens skip the line: only four browsers already open stop you, and a crewmate whose held browser you took stays first.
+Your own opens skip the line: only four browsers already open or opening stop you, and a crewmate whose held browser you took stays first.
 
 ## Watch it work
 
