@@ -466,7 +466,9 @@ describe("what reaches a model after the hold", () => {
     expect(h.browsers.currentInput("t5", input)).toContain(ended);
     expect(h.browsers.currentInput("t5", input)).not.toContain(held);
     expect(h.browsers.currentInput("t6", input)).toContain(ended);
-    expect(h.browsers.currentInput("t6", `A literal quote: ${held}`)).toBe(`A literal quote: ${held}`);
+    expect(h.browsers.currentInput("t6", `A literal quote: ${held}`)).toBe(
+      `A literal quote: ${held}`,
+    );
   });
 });
 
