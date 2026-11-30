@@ -45,6 +45,7 @@ The refusal says the task is in line and will be woken when a browser frees and 
 Each time a slot frees, however its browser stopped, it is held for 5 minutes (`SLOT_HOLD_MS`) for the task first in line that holds none, and that task's crewmate is woken once with a `browser-slot` wake through its durable inbox, named for that hold (`browser-slot:<session>:<task>:<n>`).
 While it is held, another crewmate's open that would need it is refused and joins the list behind.
 A hold that runs out takes its task out of the list and passes the slot to the next; a later refused open joins at the end.
+Admission and assignment retire elapsed holds from the owner's clock even when their timers have not fired, so the expired holder cannot pass the next waiter.
 What a wake said ends with its hold and with its task's place.
 Only the computer that holds a slot judges whether an offer of it still stands, as the input leaves for the task's model, after everything it waited on: a running turn, a review being prepared, or a replay to a computer that was out of reach.
 The rendered input keeps the offer's once-name in an `inf-browser-slot` marker until that handoff, so a newer hold never validates an older replay and ordinary quoted words are left alone.
@@ -54,6 +55,7 @@ No clock reading crosses between computers.
 A hold's 5 minutes start with its wake: while a computer that runs work cannot send it, because it has no connection to its home, the slot and the task's turn are kept with no clock running and no wake made, and both go once the home answers.
 When the home that answers takes no wakes, such a reservation keeps no other task out.
 A wake that was sent is never made again under another name because its delivery is unknown; the link asks the home again under the same one.
+On reconnect, the line reserves all available turns before sending owed wakes together in kept-place order, so a newly available turn never wakes ahead of an older offline reservation.
 The home also never delivers an offer it has heard the end of: it sends none as it hears it (`InboxStore.endBrowserWakes`).
 Ending a wake deletes it if no turn has taken it.
 One a turn did take stays on the lane, so a failed delivery still carries that turn on, and from then says only that the earlier offer no longer stands.

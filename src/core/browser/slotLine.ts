@@ -77,6 +77,7 @@ export class SlotLine {
    * has ended, with a browser or without; calling it again does nothing.
    */
   take(taskId: string, captain = false): "full" | "held" | (() => void) {
+    this.settle();
     const used = this.used();
     if (used >= this.options.max) return "full";
     const passes = captain || this.places.get(taskId)?.release !== undefined;
@@ -114,6 +115,10 @@ export class SlotLine {
 
   /** The task leaves: its browser opened, its hold ran out, it closed or it moved away. */
   leave(taskId: string): void {
+    if (this.forget(taskId)) this.settle();
+  }
+
+  private forget(taskId: string): boolean {
     const place = this.places.get(taskId);
     this.places.delete(taskId);
     if (place) {
@@ -122,7 +127,7 @@ export class SlotLine {
     }
     // A place kept but not yet read by this run goes too.
     if (place || this.kept(taskId) !== undefined) this.erase(taskId);
-    if (place) this.settle();
+    return place !== undefined;
   }
 
   /**
@@ -154,14 +159,6 @@ export class SlotLine {
   /** Wakes reach their tasks again: free slots are held, and every wake still owed goes. */
   reconsider(): void {
     this.settle();
-    if (!this.waking() || !this.reachable()) return;
-    for (const [taskId, place] of this.inOrder()) {
-      if (place.release) {
-        if (place.deadline === undefined) this.offer(taskId, place);
-      } else if (place.untold) {
-        this.send(taskId, place, false);
-      }
-    }
   }
 
   /**
@@ -170,6 +167,11 @@ export class SlotLine {
    * held for the next task in line.
    */
   settle(): void {
+    // Timers can run late after sleep; admission and assignment use the same deadline as delivery.
+    const now = this.options.now();
+    for (const [taskId, place] of this.inOrder()) {
+      if (place.deadline !== undefined && place.deadline <= now) this.forget(taskId);
+    }
     this.eraseAgain();
     if (this.closed) return;
     const { open, max } = this.options;
@@ -190,15 +192,20 @@ export class SlotLine {
       const next = this.inOrder().find(
         ([taskId, place]) => !place.release && !open.has(taskId) && !this.opening.includes(taskId),
       );
-      if (!next) return;
+      if (!next) break;
       const [taskId, place] = next;
-      if (this.reachable()) {
-        this.offer(taskId, place);
-      } else {
-        // The slot is the task's already, so no newer one takes it; its five
-        // minutes start with the wake, which has not left yet.
-        this.retract(taskId, place);
-        place.release = () => {};
+      this.retract(taskId, place);
+      // Reserve every available turn before sending any owed wake, so a newer
+      // reservation cannot be sent ahead of an older one kept while offline.
+      place.release = () => {};
+    }
+    if (!this.reachable()) return;
+    for (const [taskId, place] of this.inOrder()) {
+      if (this.places.get(taskId) !== place) continue;
+      if (place.release) {
+        if (place.deadline === undefined) this.offer(taskId, place);
+      } else if (place.untold) {
+        this.send(taskId, place, false);
       }
     }
   }

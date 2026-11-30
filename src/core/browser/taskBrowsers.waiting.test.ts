@@ -393,6 +393,25 @@ describe("an Open again its task's close overtakes", () => {
 // The captain's ask that a woken task's slot be held 5 minutes, and that the
 // next be woken when it does not open: a hold with no wake sent has not begun.
 describe("a hold whose wake cannot be sent yet", () => {
+  // The captain's first-come rule also orders wakes owed across incompatible welcomes.
+  it("sends an older offline reservation before a newly available one on reconnect", async () => {
+    const home = { reachable: true, wakes: true };
+    const h = await full({
+      slotReachable: () => home.reachable,
+      slotWakes: () => home.wakes,
+    });
+    await open(h, "t5");
+    await open(h, "t6");
+    home.reachable = false;
+    await stop(h, "t1");
+    home.wakes = false;
+    await stop(h, "t2");
+    expect(h.slots).toEqual([]);
+    home.wakes = true;
+    home.reachable = true;
+    h.browsers.reconsiderWaiting();
+    expect(woken(h)).toEqual(["t5", "t6"]);
+  });
   async function away() {
     const home = { reachable: true };
     const h = await full({ slotReachable: () => home.reachable });
@@ -434,6 +453,33 @@ describe("a hold whose wake cannot be sent yet", () => {
 // The captain's ask that the held slot expire after 5 minutes: words still on
 // their way to a model must not offer a slot that is gone.
 describe("what reaches a model after the hold", () => {
+  // The captain's five-minute expiry applies even when the timer has not run.
+  it("retires an elapsed hold before assigning slots released by another close", async () => {
+    let now = 1_000;
+    const h = await full({ now: () => now });
+    await open(h, "t5");
+    await open(h, "t6");
+    await open(h, "t7");
+    await stop(h, "t1");
+    now += SLOT_HOLD_MS;
+    await stop(h, "t2");
+    expect(woken(h)).toEqual(["t5", "t6", "t7"]);
+    expect((await open(h, "t5")).refused).toBe("refused");
+    expect((await open(h, "t6")).refused).toBeUndefined();
+    expect((await open(h, "t7")).refused).toBeUndefined();
+  });
+
+  it("refuses an elapsed holder and gives its slot to the next waiter before admission", async () => {
+    let now = 1_000;
+    const h = await full({ now: () => now });
+    await open(h, "t5");
+    await open(h, "t6");
+    await stop(h, "t1");
+    now += SLOT_HOLD_MS;
+    expect((await open(h, "t5")).refused).toBe("refused");
+    expect(woken(h)).toEqual(["t5", "t6"]);
+    expect((await open(h, "t6")).refused).toBeUndefined();
+  });
   const held = browserSlotWords({ held: true });
   const ended = browserSlotWords({ held: false, ended: true });
 
