@@ -48,13 +48,21 @@ A hold that runs out takes its task out of the list and passes the slot to the n
 Admission and assignment retire elapsed holds from the owner's clock even when their timers have not fired, so the expired holder cannot pass the next waiter.
 What a wake said ends with its hold and with its task's place.
 Only the computer that holds a slot judges whether an offer of it still stands, as the input leaves for the task's model, after everything it waited on: a running turn, a review being prepared, or a replay to a computer that was out of reach.
-The rendered input keeps the offer's once-name in an `inf-browser-slot` marker until that handoff, so a newer hold never validates an older replay and ordinary quoted words are left alone.
-It asks its own wait list for that exact offer, which reads its own clock too (`SlotLine.holds`), keeps the marker so distinct offers have distinct input-read identities, and says in place of an ended offer that an earlier message no longer stands (`currentSlotWords`).
-For a task on this computer the home asks as it prompts or steers; on a computer that runs work, `SessionHost` asks as it hands over what the home sent, and reports that input back under the home's words.
+The lane carries the offer's once-name and UTF-16 text ranges separately from its words, through prompt and steer orders too, so quoted marker text is never treated as an offer (`SessionInput`, `renderWakeInput`, `laneTurnInput`).
+The rendered words keep that name in an `inf-browser-slot` marker, including after the offer ends, so distinct offers have distinct input-read identities.
+Only the typed ranges are checked against the owning wait list and its clock (`SlotLine.holds`); an ended range says that the earlier message no longer stands (`currentSlotWords`).
+Pi resolves those ranges as the provider reads its prepared text, after request queues and authentication waits, without replacing the runtime's stream function (`PiLiveInput`).
+Its native record keeps private input identities and typed ranges for resumed input; a canonical context edit records changed host fragments without changing quoted words.
+The identities connect copied request content to its canonical entry, and neither private metadata field reaches the provider.
+Claude resolves them when its client reads the queued content, after attachment and effort waits.
+Both backends acknowledge the home's original input hash and return unresolved steers in the original words, so `SessionHost` needs no full-input rewrite cache.
+Claude keeps a pending steer's words only until acknowledgement or return to its owner; its served-input records use the words actually handed to the client.
 No clock reading crosses between computers.
 A hold's 5 minutes start when the link accepts the wake's write, not when it queues the request: while a computer that runs work has no connection or its welcomed socket is already closing, the slot and the task's turn stay kept with no clock running.
 The pending request keeps its name through reconnect; only a request confirmed to have ended without any accepted write can be replaced by a new named wake.
 An incompatible welcome defers the same unanswered slot request and any pending slot-ended notice without sending either there; a compatible reconnect retries them, preserving the once-name and any deadline already running.
+Before each held-slot transmission, the owner checks that exact offer against its current clock, even when replay precedes welcome reconciliation or an expiry timer runs late.
+Restart-place notices and slot-ended notices remain eligible: neither offers a held slot.
 When the home that answers takes no wakes, such a reservation keeps no other task out.
 A wake that was sent is never made again under another name because its delivery is unknown; the link asks the home again under the same one.
 On reconnect, the line reserves all available turns before sending owed wakes together in kept-place order, so a newly available turn never wakes ahead of an older offline reservation.

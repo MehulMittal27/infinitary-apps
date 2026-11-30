@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { HERE } from "@shared/deviceNames";
 import { listsPrivateSite } from "@shared/privateSites";
+import type { SessionInput } from "@shared/sessionInput";
 import {
   FRESH_LOOK_WORDS,
   type OfferedSignIn,
@@ -378,8 +379,12 @@ export class TaskBrowsers {
   }
 
   /** Input about to reach the task's model: a slot offered in it is offered only while held. */
-  currentInput(taskId: string, text: string): string {
-    return currentSlotWords(text, (offer) => this.slots.holds(taskId, offer));
+  currentInput(taskId: string, input: SessionInput): SessionInput {
+    return currentSlotWords(input, (offer) => this.holdsSlot(taskId, offer));
+  }
+
+  holdsSlot(taskId: string, offer: string): boolean {
+    return this.slots.holds(taskId, offer);
   }
 
   /** The task runs on another computer now, which keeps a line of its own. */

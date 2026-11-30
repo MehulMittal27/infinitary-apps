@@ -318,6 +318,8 @@ export async function placed(
     commitName?: SessionHostOptions["commitName"];
     /** What the task's model is handed as each input reaches it. */
     currentInput?: SessionHostOptions["currentInput"];
+    /** Capability-specific cases must not change the shared runtime's model for later cases. */
+    runtime?: ModelRuntime;
   } = {},
 ) {
   const home = standInHome();
@@ -405,7 +407,7 @@ export async function placed(
           bind: async (binding) =>
             binding.backend === "claude" && options.claude
               ? options.claude.binding
-              : { backend: "pi", runtime },
+              : { backend: "pi", runtime: options.runtime ?? runtime },
           ...(options.probeMedia ? { probeMedia: options.probeMedia } : {}),
           ...(options.probeTypeface ? { probeTypeface: options.probeTypeface } : {}),
           ...(options.tools ? { tools: options.tools } : {}),

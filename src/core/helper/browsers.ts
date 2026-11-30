@@ -505,6 +505,9 @@ export class ComputerBrowsers {
         // Read again as each connection sends it: the home that welcomes it next may be older.
         needs
           ? () => {
+              // Replays precede welcome reconciliation, so a late timer cannot authorize an expired hold.
+              if (event.kind === "slot" && event.held && !this.browsers.holdsSlot(task, event.once))
+                return false;
               if (listsChange(this.options.homeChanges?.() ?? null, needs)) return true;
               return event.kind === "slot" || event.kind === "slot-ended" ? "wait" : false;
             }

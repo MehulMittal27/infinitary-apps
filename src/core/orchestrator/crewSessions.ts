@@ -159,6 +159,9 @@ export class CrewSessions {
     const spec = this.core.options.sessionSpec
       ? this.core.options.sessionSpec(briefed, binding)
       : crewmateSessionSpec(this.core.options.paths, briefed, binding);
+    const browsers = this.core.options.browsers;
+    const checkInput = browsers?.currentInput?.bind(browsers);
+    if (checkInput) spec.currentInput = (input) => checkInput(task.id, input);
     if (
       spec.speed &&
       (binding.backend === "claude" || (spec.model && spec.model.provider !== "openai-codex"))

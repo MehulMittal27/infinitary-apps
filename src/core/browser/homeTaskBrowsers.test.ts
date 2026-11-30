@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
 import type { AxiChannel } from "../axi/channel";
+import { renderWakeInput } from "../orchestrator/wakes";
 import { HomeBrowsers, PlacedBrowsers } from "../placed/placedBrowsers";
 import { browserSlotWords } from "../prompts/browserSlot";
 import type { TaskRecord } from "../storage/taskRecordTypes";
@@ -230,7 +231,7 @@ describe("a closed task's browser", () => {
 // The captain's ask that each computer keep its own wait list: only the computer
 // that holds a slot can say whether it still does.
 describe("input leaving this Mac for a task's model", () => {
-  it("is left as sent for a task on another computer, and checked here for one of this Mac's", () => {
+  it("is left as sent for a task on another computer, and checked here for one of this Mac's", async () => {
     const there = new PlacedBrowsers({
       devices: {
         ask: async () => undefined,
@@ -245,9 +246,17 @@ describe("input leaving this Mac for a task's model", () => {
       log: () => {},
     });
     const home = new HomeBrowsers(harness().browsers, there, {} as PrivateSites);
-    const held = browserSlotWords({ held: true, offer: "browser-slot:run-1:t-there:1" });
+    const worker = harness();
+    for (const task of ["t1", "t2", "t3", "t4", "t-there"])
+      await worker.browsers.forTask(task).navigate({ url: "http://localhost:5173/" });
+    await worker.browsers.forTask("t1").close();
+    const slot = worker.slots[0]?.slot;
+    if (!slot) throw new Error("The work computer did not offer a browser.");
+    const held = renderWakeInput({
+      facts: { kind: "browser-slot", held: slot.held, offer: slot.once },
+    });
     expect(home.currentInput("t-there", held)).toBe(held);
-    expect(home.currentInput("t-here", held)).toContain(
+    expect(home.currentInput("t-here", held).text).toContain(
       browserSlotWords({ held: false, ended: true }),
     );
   });

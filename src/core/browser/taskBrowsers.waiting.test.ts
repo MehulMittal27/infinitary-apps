@@ -1,8 +1,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { joinSessionInputs } from "@shared/sessionInput";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
+import { renderWakeInput } from "../orchestrator/wakes";
 import { browserSlotWords } from "../prompts/browserSlot";
 import { keptPagesIn } from "./keptPages";
 import type { ProjectServer } from "./projectServer";
@@ -489,12 +491,14 @@ describe("what reaches a model after the hold", () => {
     await stop(h, "t1");
     const earlier = h.slots[0]?.slot;
     if (!earlier) throw new Error("No first offer was sent.");
-    const replay = browserSlotWords({ ...earlier, offer: earlier.once });
+    const replay = renderWakeInput({
+      facts: { kind: "browser-slot", held: earlier.held, offer: earlier.once },
+    });
     expect((await h.browsers.reopen("t1")).ok).toBe(true);
     await stop(h, "t1");
     expect(h.slots).toHaveLength(2);
-    expect(h.browsers.currentInput("t5", replay)).toContain(ended);
-    expect(h.browsers.currentInput("t5", replay)).not.toContain(held);
+    expect(h.browsers.currentInput("t5", replay).text).toContain(ended);
+    expect(h.browsers.currentInput("t5", replay).text).not.toContain(held);
   });
 
   it("offers the slot while it is held, and says it ended once the clock passes it", async () => {
@@ -504,17 +508,23 @@ describe("what reaches a model after the hold", () => {
     await stop(h, "t1");
     const slot = h.slots[0]?.slot;
     if (!slot) throw new Error("No slot was offered.");
-    const input = `Before.\n\n${browserSlotWords({ ...slot, offer: slot.once })}\n\nAfter.`;
+    const offered = renderWakeInput({
+      facts: { kind: "browser-slot", held: slot.held, offer: slot.once },
+    });
+    const before = `Before 🧭. A literal quotation: ${offered.text}`;
+    const after = `After. The same quotation: ${offered.text}`;
+    const input = joinSessionInputs([before, offered, after]);
     now += SLOT_HOLD_MS - 1;
-    expect(h.browsers.currentInput("t5", input)).toBe(input);
+    expect(h.browsers.currentInput("t5", input).text).toBe(input.text);
     // The computer slept: its clock is past the hold and the timer has not fired.
     now += 1;
-    expect(h.browsers.currentInput("t5", input)).toContain(ended);
-    expect(h.browsers.currentInput("t5", input)).not.toContain(held);
-    expect(h.browsers.currentInput("t6", input)).toContain(ended);
-    expect(h.browsers.currentInput("t6", `A literal quote: ${held}`)).toBe(
-      `A literal quote: ${held}`,
-    );
+    const expired = {
+      text: joinSessionInputs([before, offered.text.replace(held, ended), after]).text,
+    };
+    expect(h.browsers.currentInput("t5", input)).toEqual(expired);
+    expect(h.browsers.currentInput("t6", input)).toEqual(expired);
+    const quote = { text: `A literal quote: ${offered.text}` };
+    expect(h.browsers.currentInput("t6", quote)).toBe(quote);
   });
 });
 

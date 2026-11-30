@@ -317,6 +317,37 @@ describe('a work computer\'s wait list, woken from the home (docs/task-browser.m
     }
   });
 
+  // The approved five-minute hold ends before replay, even when its timer has not run.
+  it("rejects an elapsed held wake before reconnect delivery even when its timer has not fired", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      const h = await computerUnder(scratchDir("infinitary-work-line-"), () => [
+        "browser-slot-wake",
+      ]);
+      h.computer.homeReached();
+      for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
+      await h.open("t5");
+      await h.open("t6");
+      h.away.held = true;
+      await h.computer.browsers.forTask("t1").close();
+      const first = h.written.find(({ task, event }) => task === "t5" && event.kind === "slot");
+      if (first?.event.kind !== "slot") throw new Error("No first wake was written.");
+      vi.setSystemTime(Date.now() + SLOT_HOLD_MS);
+      h.reach();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.woken).toEqual([]);
+      h.computer.homeReached();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.woken.filter(({ slot }) => slot.held).map(({ task }) => task)).toEqual(["t6"]);
+      expect(h.ended).toEqual([{ task: "t5", once: first.event.once }]);
+      expect(
+        h.written.filter(({ task, event }) => task === "t5" && event.kind === "slot"),
+      ).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps a pending slot-ended notice through an older welcome", async () => {
     let listed = ["browser-slot-wake"];
     const h = await computerUnder(scratchDir("infinitary-work-line-"), () => listed);

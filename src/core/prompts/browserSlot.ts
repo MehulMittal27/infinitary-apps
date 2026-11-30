@@ -1,3 +1,4 @@
+import type { BrowserSlotRange, SessionInput } from "@shared/sessionInput";
 import { browserCommand } from "../browser/commandWords";
 
 /** The refusal of an open with no slot for it; only a task that took a place is promised a wake. */
@@ -28,18 +29,23 @@ export function noSlotWords(facts: {
  * crewmate, so it stays English.
  */
 export function browserSlotWords(facts: { held: boolean; ended?: true; offer?: string }): string {
+  // Input-read events identify the words, so each offer keeps its name even after it ends.
+  const marked = (words: string) =>
+    facts.offer === undefined
+      ? words
+      : `<inf-browser-slot offer="${encodeURIComponent(facts.offer)}">${words}</inf-browser-slot>`;
   if (facts.ended) {
-    return `An earlier message about a task browser no longer stands, so no slot is held on its word. If you still need a page, open it with ${browserCommand("open <url>")}: it opens if a slot is free for this task, and a refused open says whether this task is in line.`;
+    return marked(
+      `An earlier message about a task browser no longer stands, so no slot is held on its word. If you still need a page, open it with ${browserCommand("open <url>")}: it opens if a slot is free for this task, and a refused open says whether this task is in line.`,
+    );
   }
   if (!facts.held) {
-    return `Infinitary restarted, which closed every task browser. This task keeps its place in line for a browser, and you will be woken again when a slot is held for it. Do other work or end your turn meanwhile.`;
+    return marked(
+      `Infinitary restarted, which closed every task browser. This task keeps its place in line for a browser, and you will be woken again when a slot is held for it. Do other work or end your turn meanwhile.`,
+    );
   }
   const words = `A task browser slot is held for this task for 5 minutes from when this was sent, on the computer your task runs on. If you still need a page, open it now with ${browserCommand("open <url>")}. After those 5 minutes the slot goes to the next task in line, and a later open that is refused joins the line at its end.`;
-  // The transport can replay rendered input after another hold began. Keep
-  // its typed identity until the owning computer's last model handoff.
-  return facts.offer === undefined
-    ? words
-    : `<inf-browser-slot offer="${encodeURIComponent(facts.offer)}">${words}</inf-browser-slot>`;
+  return marked(words);
 }
 
 /**
@@ -47,19 +53,33 @@ export function browserSlotWords(facts: { held: boolean; ended?: true; offer?: s
  * a preparation or an unreachable computer, so one the task no longer holds is
  * said to be over. Only the computer that holds the slot can tell.
  */
-export function currentSlotWords(text: string, holds: (offer: string) => boolean): string {
-  return text.replaceAll(
-    /<inf-browser-slot offer="([^"]*)">[\s\S]*?<\/inf-browser-slot>/g,
-    (_marked, encoded: string) => {
-      let offer: string;
-      try {
-        offer = decodeURIComponent(encoded);
-      } catch {
-        return browserSlotWords({ held: false, ended: true });
-      }
-      // Distinct offers must stay distinct to the session's input-read hashes.
-      if (holds(offer)) return _marked;
-      return `<inf-browser-slot offer="${encoded}">${browserSlotWords({ held: false, ended: true })}</inf-browser-slot>`;
-    },
-  );
+export function currentSlotWords(
+  input: SessionInput,
+  holds: (offer: string) => boolean,
+): SessionInput {
+  if (!input.browserSlots?.length) return input;
+  let text = "";
+  let at = 0;
+  const browserSlots: BrowserSlotRange[] = [];
+  for (const range of input.browserSlots) {
+    if (
+      !Number.isSafeInteger(range.start) ||
+      !Number.isSafeInteger(range.end) ||
+      range.start < at ||
+      range.end <= range.start ||
+      range.end > input.text.length
+    )
+      throw new RangeError("The browser-offer ranges do not match the input.");
+    text += input.text.slice(at, range.start);
+    if (holds(range.offer)) {
+      const start = text.length;
+      text += input.text.slice(range.start, range.end);
+      browserSlots.push({ offer: range.offer, start, end: text.length });
+    } else {
+      text += browserSlotWords({ held: false, ended: true, offer: range.offer });
+    }
+    at = range.end;
+  }
+  text += input.text.slice(at);
+  return { text, ...(browserSlots.length ? { browserSlots } : {}) };
 }

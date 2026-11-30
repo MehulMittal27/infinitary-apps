@@ -1,5 +1,7 @@
 import { join } from "node:path";
+import type { BrowserSlotRange } from "@shared/sessionInput";
 import { stageRunbookSkills } from "../runbooks/runbooks";
+import { PiLiveInput } from "./liveInput";
 import { clampThinkingLevel } from "./reasoning";
 
 export { clampThinkingLevel } from "./reasoning";
@@ -372,6 +374,7 @@ class PiOneShotSession implements ModelSession {
  */
 class PiRollingSession implements ModelSession {
   readonly controlProfile = PI_CONTROL_PROFILE;
+  private readonly liveInput: PiLiveInput;
   /** The failure an `abort(failure)` asked the cut turn to report. */
   private failure: string | undefined;
   private promptOpen = false;
@@ -414,6 +417,7 @@ class PiRollingSession implements ModelSession {
     private readonly session: AgentSession,
     private readonly options: {
       owner: string;
+      currentInput?: SessionSpec["currentInput"];
       /** The spec's `maxModelTurns`; 0 is no cap. */
       maxModelTurns: number;
       local: boolean;
@@ -427,6 +431,16 @@ class PiRollingSession implements ModelSession {
       reasoning?: Reasoning;
     },
   ) {
+    this.liveInput = new PiLiveInput(session, options.currentInput, (message, text) => {
+      const item = this.served.find((item) => item.message === message);
+      if (item) item.textSha256 = sha256(text);
+      const first = this.served[0];
+      if (first?.prefix) {
+        const prefix = this.liveInput.prefixBefore(first.message);
+        if (prefix)
+          first.prefix = { messageCount: prefix.length, sha256: sha256(JSON.stringify(prefix)) };
+      }
+    });
     if (options.stripFailed) stripFailedThinking(session.messages);
     this.unsubscribeTracking = session.subscribe((event) => this.onPiEvent(event));
     // Pi polls for steers after preparing its next request (where it folds
@@ -441,7 +455,9 @@ class PiRollingSession implements ModelSession {
       agent.convertToLlm = (messages) =>
         convert.call(
           agent,
-          isCustomApiProvider(session.model?.provider ?? "") ? pictures(messages) : messages,
+          this.liveInput.project(
+            isCustomApiProvider(session.model?.provider ?? "") ? pictures(messages) : messages,
+          ),
         );
     }
     // The safe stop's gate (`stopSafely`), after Pi's own check: a call
@@ -538,7 +554,12 @@ class PiRollingSession implements ModelSession {
     return undefined;
   }
 
-  async prompt(text: string, images?: SessionImage[]): Promise<void> {
+  async prompt(
+    text: string,
+    images?: SessionImage[],
+    _order?: string,
+    browserSlots?: BrowserSlotRange[],
+  ): Promise<void> {
     if (this.disposed) throw new Error(ENDED_SESSION_TEXT);
     refuseUnreadablePictures(this.session.model, images);
     const parts = toImageContents(images);
@@ -607,7 +628,9 @@ class PiRollingSession implements ModelSession {
       // A safe stop came while the prompt was prepared: Pi never takes it,
       // and its input goes again.
       if (this.stop?.cut) throw new StoppedBeforeStartError();
-      await this.session.prompt(text, parts ? { source: "rpc", images: parts } : { source: "rpc" });
+      await this.liveInput.withInput("prompt", text, browserSlots, () =>
+        this.session.prompt(text, parts ? { source: "rpc", images: parts } : { source: "rpc" }),
+      );
       if (this.options.local) {
         if (this.failure !== undefined) throw new Error(this.failure);
         const last = this.lastAssistant as AssistantMessage | undefined;
@@ -646,12 +669,19 @@ class PiRollingSession implements ModelSession {
     return this.options.reasoning;
   }
 
-  async steer(text: string, images?: SessionImage[]): Promise<void> {
+  async steer(
+    text: string,
+    images?: SessionImage[],
+    _order?: string,
+    browserSlots?: BrowserSlotRange[],
+  ): Promise<void> {
     if (this.disposed) throw new Error(ENDED_SESSION_TEXT);
     refuseUnreadablePictures(this.session.model, images);
     // Pi 0.99 returns the queued input disposition; callers only need the
     // queueing to finish, not its internal placement decision.
-    await this.session.steer(text, toImageContents(images));
+    await this.liveInput.withInput("steer", text, browserSlots, () =>
+      this.session.steer(text, toImageContents(images)),
+    );
   }
 
   /**
@@ -863,7 +893,9 @@ class PiRollingSession implements ModelSession {
     };
     if (this.servedPromptPending) {
       this.servedPromptPending = false;
-      const live = this.session.messages;
+      const live = this.liveInput.hasRanges(this.session.messages)
+        ? this.session.sessionManager.buildSessionProjection().messages
+        : this.session.messages;
       const prefix = live.at(-1) === message ? live.slice(0, -1) : live;
       item.prefix = { messageCount: prefix.length, sha256: sha256(JSON.stringify(prefix)) };
     }
@@ -1267,6 +1299,7 @@ async function openRolling(
 
   return new PiRollingSession(session, {
     owner: spec.owner,
+    ...(spec.currentInput ? { currentInput: spec.currentInput } : {}),
     maxModelTurns: request?.maxModelTurns ?? 0,
     local,
     perTurn: spec.thinking.perTurn === true,
@@ -1401,6 +1434,7 @@ async function openCoding(
   if (personal) sessionManager.appendCustomEntry("personal-resources", personal.digests);
   return new PiRollingSession(session, {
     owner: spec.owner,
+    ...(spec.currentInput ? { currentInput: spec.currentInput } : {}),
     maxModelTurns: request?.maxModelTurns ?? 0,
     local: false,
     perTurn: spec.thinking.perTurn === true,

@@ -3,6 +3,7 @@ import type { CrewSpeed, SpeedSelection } from "@shared/crewSpeed";
 import type { FmEvent } from "@shared/events";
 import type { Reasoning } from "@shared/reasoning";
 import type { SourceIdentity } from "@shared/selfSource";
+import type { BrowserSlotRange, SessionInput } from "@shared/sessionInput";
 import type { ToolObservation } from "@shared/toolCompletion";
 import type { RunbookSkillFiles } from "../../shared/runbooks";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
@@ -201,6 +202,8 @@ export type SessionSpec = {
   machine: string;
   /** The id events carry (a task id, or "firstmate"), and host bash's owner. */
   owner: string;
+  /** The hold owner's check runs when the backend reads the input, not when it is queued. */
+  currentInput?: (input: SessionInput) => SessionInput;
   cwd: string;
   binding: SessionBinding;
   /** Absent defers to the backend's default. */
@@ -352,10 +355,22 @@ export type ModelSession = {
    * `order` is the durable id of what this prompt delivers - its owner's
    * lane rows - so a conversation held on another computer starts it once
    * however often it is asked (src/core/placed/); a session here ignores it.
+   * Replacing typed host ranges must not change an input-read hash or the
+   * words returned as an unresolved steer: those identify the original input.
    */
-  prompt(text: string, images?: SessionImage[], order?: string): Promise<void>;
+  prompt(
+    text: string,
+    images?: SessionImage[],
+    order?: string,
+    browserSlots?: BrowserSlotRange[],
+  ): Promise<void>;
   /** Into the running turn at its next step; a one-shot rejects. `order` as for `prompt`. */
-  steer(text: string, images?: SessionImage[], order?: string): Promise<void>;
+  steer(
+    text: string,
+    images?: SessionImage[],
+    order?: string,
+    browserSlots?: BrowserSlotRange[],
+  ): Promise<void>;
   /**
    * The app's own input that must reach the turn's next request, ahead of
    * the steers still queued, which keep their order: the first mate's

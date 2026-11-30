@@ -1,5 +1,6 @@
 import { HERE } from "@shared/deviceNames";
 import type { InvokeRequest, InvokeResponse } from "@shared/ipc";
+import type { SessionInput } from "@shared/sessionInput";
 import type {
   ComputerSignIns,
   OfferedSignIn,
@@ -856,8 +857,8 @@ export class HomeBrowsers {
    * Input about to leave for the task's model. A computer that runs work
    * holds its own slots and checks them as its model is handed the input.
    */
-  currentInput(taskId: string, text: string): string {
-    return this.there.holds(taskId) ? text : this.local.currentInput(taskId, text);
+  currentInput(taskId: string, input: SessionInput): SessionInput {
+    return this.there.holds(taskId) ? input : this.local.currentInput(taskId, input);
   }
 
   /** A new run of this Mac's browsers: these tasks of its own that were in line are woken. */

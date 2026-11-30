@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { type Query, query as sdkQuery } from "@anthropic-ai/claude-agent-sdk";
 import { PROGRESS_TOOL_NAMES } from "@shared/events";
 import type { Reasoning } from "@shared/reasoning";
+import type { BrowserSlotRange } from "@shared/sessionInput";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
 import { TICK_PERIOD_MS } from "../orchestrator/ticker";
 import { outputCapErrorMessage, type SessionClock } from "../session/bounds";
+import { readSessionInput } from "../session/liveInput";
 import {
   type PersonalResourceDigests,
   personalPluginSource,
@@ -94,7 +96,7 @@ type Connection = {
 
 /** One prompt's caller, owned by its starting or running turn. */
 type Completion = { resolve: () => void; reject: (error: Error) => void };
-type Steer = { text: string; images?: SessionImage[] };
+type Steer = { text: string; images?: SessionImage[]; browserSlots?: BrowserSlotRange[] };
 type Interrupt = { at: number; cut?: string };
 type Starting = {
   kind: "starting";
@@ -226,7 +228,12 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     return claudeModelName(this.answering ?? this.asked);
   }
 
-  prompt(text: string, images?: SessionImage[]): Promise<void> {
+  prompt(
+    text: string,
+    images?: SessionImage[],
+    _order?: string,
+    browserSlots?: BrowserSlotRange[],
+  ): Promise<void> {
     if (this.life !== "open") return Promise.reject(new Error(ENDED_TEXT));
     if (this.isStreaming()) {
       // Overwriting the running turn would orphan whoever awaits it; work
@@ -237,11 +244,16 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     return new Promise<void>((resolve, reject) => {
       const mine: Starting = { kind: "starting", completion: { resolve, reject }, early: [] };
       this.turn = mine;
-      void this.start(mine, text, images);
+      void this.start(mine, text, images, browserSlots);
     });
   }
 
-  private async start(mine: Starting, text: string, images?: SessionImage[]): Promise<void> {
+  private async start(
+    mine: Starting,
+    text: string,
+    images?: SessionImage[],
+    browserSlots?: BrowserSlotRange[],
+  ): Promise<void> {
     let connection: Connection;
     try {
       connection = await this.attach(mine);
@@ -265,8 +277,9 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       failed: false,
     };
     this.turn = running;
-    this.push(connection, "prompt", text, images);
-    for (const steer of mine.early) this.push(connection, "steer", steer.text, steer.images);
+    this.push(connection, "prompt", text, images, browserSlots);
+    for (const steer of mine.early)
+      this.push(connection, "steer", steer.text, steer.images, steer.browserSlots);
     // Keep a stop asked before attachment; only interrupt after the prompt
     // and its early steers are in the client's input.
     if (mine.stopAsked || this.life === "disposing") {
@@ -368,17 +381,26 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
    * Into the running turn - a prompt's or a continuation's - at its next
    * step; with no turn to join, held for the owner to take back.
    */
-  steer(text: string, images?: SessionImage[]): Promise<void> {
+  steer(
+    text: string,
+    images?: SessionImage[],
+    _order?: string,
+    browserSlots?: BrowserSlotRange[],
+  ): Promise<void> {
     if (this.life !== "open") return Promise.reject(new Error(ENDED_TEXT));
     const connection = this.connection;
     if (this.safeStop.stopping) {
       // A stopping turn takes nothing more: the owner has it back at its end.
       this.held.push(text);
     } else if (this.turn.kind === "running" && connection) {
-      this.push(connection, "steer", text, images);
+      this.push(connection, "steer", text, images, browserSlots);
     } else if (this.turn.kind === "starting") {
       // The client is still starting: the steer follows the prompt in.
-      this.turn.early.push({ text, ...(images ? { images } : {}) });
+      this.turn.early.push({
+        text,
+        ...(images ? { images } : {}),
+        ...(browserSlots?.length ? { browserSlots } : {}),
+      });
     } else {
       this.held.push(text);
     }
@@ -704,13 +726,38 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     kind: Pushed["kind"],
     text: string,
     images: SessionImage[] | undefined,
+    browserSlots?: BrowserSlotRange[],
   ): void {
     const uuid = randomUUID();
     if (this.turn.kind !== "running") return;
-    this.turn.pushed.push({ uuid, kind, text, acked: false });
-    connection.input.push(
-      userMessage(text, kind === "steer" ? CLAUDE_STEER_PRIORITY : undefined, images, uuid),
-    );
+    const pushed: Pushed = {
+      uuid,
+      kind,
+      inputSha256: sha256(text),
+      textSha256: sha256(text),
+      acked: false,
+      ...(kind === "steer" ? { pending: text } : {}),
+    };
+    this.turn.pushed.push(pushed);
+    const priority = kind === "steer" ? CLAUDE_STEER_PRIORITY : undefined;
+    const message = userMessage(text, priority, images, uuid);
+    if (browserSlots?.length) {
+      let taken = false;
+      let content = message.message.content;
+      Object.defineProperty(message.message, "content", {
+        enumerable: true,
+        get: () => {
+          if (!taken) {
+            const resolved = readSessionInput({ text, browserSlots }, this.spec.currentInput);
+            content = userMessage(resolved.text, priority, images, uuid).message.content;
+            pushed.textSha256 = sha256(resolved.text);
+            taken = true;
+          }
+          return content;
+        },
+      });
+    }
+    connection.input.push(message);
   }
 
   /**
@@ -855,10 +902,8 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
           : this.turn.pushed.find((entry) => entry.uuid === record.uuid);
       if (pushed && !pushed.acked) {
         pushed.acked = true;
-        this.emit({
-          type: "input_read",
-          textSha256: sha256(pushed.text),
-        });
+        delete pushed.pending;
+        this.emit({ type: "input_read", textSha256: pushed.inputSha256 });
       }
     }
     if (record.type === "stream_event" && record.event?.type === "message_start") {
@@ -979,7 +1024,9 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     const pushed = turn.kind === "running" ? turn.pushed : [];
     this.turn = { kind: "idle", pushed };
     for (const entry of pushed) {
-      if (entry.kind === "steer" && !entry.acked) this.held.push(entry.text);
+      if (entry.kind === "steer" && !entry.acked && entry.pending !== undefined)
+        this.held.push(entry.pending);
+      delete entry.pending;
     }
     if (turn.kind === "starting") {
       for (const steer of turn.early) this.held.push(steer.text);

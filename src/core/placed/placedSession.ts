@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { HERE } from "@shared/deviceNames";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import type { Reasoning } from "@shared/reasoning";
+import type { BrowserSlotRange } from "@shared/sessionInput";
 import type {
   PlacedEvent,
   PlacedRosterTask,
@@ -184,14 +185,25 @@ export class PlacedSession implements ModelSession {
     };
   }
 
-  prompt(text: string, images?: SessionImage[], order?: string): Promise<void> {
+  prompt(
+    text: string,
+    images?: SessionImage[],
+    order?: string,
+    browserSlots?: BrowserSlotRange[],
+  ): Promise<void> {
     if (this.disposed) return Promise.reject(new Error(ENDED_TEXT));
     const orderId = order ?? `prompt:${randomUUID()}`;
     return new Promise<void>((resolve, reject) => {
       const asked: Asked = { orderId, turn: undefined, resolve, reject };
       this.prompts.set(orderId, asked);
       this.send("inf:session:prompt", [
-        { orderId, task: this.link.task, text, ...(images?.length ? { images } : {}) },
+        {
+          orderId,
+          task: this.link.task,
+          text,
+          ...(images?.length ? { images } : {}),
+          ...(browserSlots?.length ? { browserSlots } : {}),
+        },
       ]).then(
         ({ turn }) => {
           if (this.prompts.get(orderId) !== asked) return;
@@ -214,7 +226,12 @@ export class PlacedSession implements ModelSession {
     });
   }
 
-  async steer(text: string, images?: SessionImage[], order?: string): Promise<void> {
+  async steer(
+    text: string,
+    images?: SessionImage[],
+    order?: string,
+    browserSlots?: BrowserSlotRange[],
+  ): Promise<void> {
     if (this.disposed) throw new Error(ENDED_TEXT);
     const asked = this.send("inf:session:steer", [
       {
@@ -222,6 +239,7 @@ export class PlacedSession implements ModelSession {
         task: this.link.task,
         text,
         ...(images?.length ? { images } : {}),
+        ...(browserSlots?.length ? { browserSlots } : {}),
       },
     ]).then(({ delivered }) => {
       // No turn ran there to take them: the words are left over, newest

@@ -879,7 +879,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       name: "after a restart with every slot held for tasks ahead",
       wake: { facts: { kind: "browser-slot", held: false, offer: "browser-slot:run-1:t5:1" } },
       words:
-        "Infinitary restarted, which closed every task browser. This task keeps its place in line for a browser, and you will be woken again when a slot is held for it. Do other work or end your turn meanwhile.",
+        '<inf-browser-slot offer="browser-slot%3Arun-1%3At5%3A1">Infinitary restarted, which closed every task browser. This task keeps its place in line for a browser, and you will be woken again when a slot is held for it. Do other work or end your turn meanwhile.</inf-browser-slot>',
     },
     {
       name: "delivered again after the offer a turn took up ended",
@@ -892,7 +892,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         },
       },
       words:
-        "An earlier message about a task browser no longer stands, so no slot is held on its word. If you still need a page, open it with `infinitary-browser-axi open <url>`: it opens if a slot is free for this task, and a refused open says whether this task is in line.",
+        '<inf-browser-slot offer="browser-slot%3Arun-1%3At5%3A1">An earlier message about a task browser no longer stands, so no slot is held on its word. If you still need a page, open it with `infinitary-browser-axi open <url>`: it opens if a slot is free for this task, and a refused open says whether this task is in line.</inf-browser-slot>',
     },
   ],
   "attachments-dropped": [

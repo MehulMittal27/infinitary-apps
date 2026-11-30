@@ -39,6 +39,7 @@ import { keptRecoveryWaySchema, workWaitSchema } from "./recovery";
 import { requiredActionRevisionInputSchema, requiredActionsSchema } from "./requiredActions";
 import { runbookSkillFilesSchema } from "./runbooks";
 import { sourceIdentitySchema } from "./selfSource";
+import { browserSlotRangesSchema } from "./sessionInput";
 import { placedCompactionSchema } from "./summaryPoint";
 import { heldSignInSchema, taskBrowserFactSchema, taskBrowserFrameSchema } from "./taskBrowser";
 import { firstReleaseReportSchema } from "./taskRelease";
@@ -1263,6 +1264,7 @@ export const workOrders = {
     effect: "change",
     request: ordered({
       text: z.string(),
+      browserSlots: browserSlotRangesSchema.optional(),
       images: z.array(sessionImageSchema).max(16).optional(),
       compaction: placedCompactionSchema.optional(),
     }),
@@ -1273,6 +1275,7 @@ export const workOrders = {
     effect: "change",
     request: ordered({
       text: z.string(),
+      browserSlots: browserSlotRangesSchema.optional(),
       images: z.array(sessionImageSchema).max(16).optional(),
     }),
     response: z.object({ delivered: z.boolean() }),

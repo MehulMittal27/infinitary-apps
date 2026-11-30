@@ -11,11 +11,16 @@ import type {
 import type { ClaudeTranscriptLookup } from "./claudeTranscript";
 import { chainTo, PrefixDigest } from "./prefixDigest";
 
-/** A message a rolling session pushed to its client, and whether a turn took it in. */
+/**
+ * The caller acknowledges its original input while the record names what the
+ * client took. Only an unresolved steer needs its original body retained.
+ */
 export type Pushed = {
   uuid: string;
   kind: "prompt" | "steer";
-  text: string;
+  inputSha256: string;
+  textSha256: string;
+  pending?: string;
   acked: boolean;
 };
 
@@ -192,7 +197,7 @@ export class ClaudeSessionRecord {
     personalDigests: PersonalResourceDigests | undefined,
   ): void {
     const [first] = pushed;
-    const asStamp = (entry: Pushed) => ({ textSha256: sha256(entry.text), uuid: entry.uuid });
+    const asStamp = (entry: Pushed) => ({ textSha256: entry.textSha256, uuid: entry.uuid });
     void this.store
       .stamp(sessionId, {
         kind: "served",
@@ -225,7 +230,7 @@ export class ClaudeSessionRecord {
       const entry = message.acked ? find(message.uuid) : undefined;
       const parent = entry?.parentUuid;
       return {
-        textSha256: sha256(message.text),
+        textSha256: message.textSha256,
         entryId: entry?.uuid ?? null,
         parentEntryId: typeof parent === "string" ? parent : null,
         found: entry !== undefined,

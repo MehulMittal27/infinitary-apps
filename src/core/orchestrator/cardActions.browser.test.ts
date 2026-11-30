@@ -6,6 +6,7 @@
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  */
 import type { Card } from "@shared/cards";
+import type { SessionInput } from "@shared/sessionInput";
 import {
   SAVED_SIGN_IN_FAILED_LABEL,
   SIGN_IN_MYSELF_LABEL,
@@ -93,7 +94,7 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
       marks?: boolean;
       grant?: () => Promise<{ ok: true } | { ok: false; text: string }>;
       /** This Mac's own slot line, asked as input leaves for the model. */
-      currentInput?: (taskId: string, text: string) => string;
+      currentInput?: (taskId: string, input: SessionInput) => SessionInput;
       /** The crewmate's backend, when a case needs one that takes no words mid-turn. */
       crewmate?: ReturnType<typeof fakeCrewmate>;
       /** A read-only check whose deliverable is an answer (INF-1317), not a booking. */
@@ -893,6 +894,7 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
    * made as input leaves for the model can know the hold is over.
    */
   async function offeredASlot(crewmate = fakeCrewmate()) {
+    const prompted = vi.spyOn(crewmate, "prompt");
     const offered: BrowserSlot[] = [];
     const line = browserStandIn({ max: 1, now: hostClock, session: "run-1" });
     const ask = (task: string) =>
@@ -910,7 +912,12 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
       if (!slot) throw new Error("No slot was offered.");
       h.supervisor.cardActions.browserSlot(h.taskId, slot);
     };
-    return { h, offer };
+    const readInput = ([text, , , browserSlots]: Parameters<typeof crewmate.prompt>) => {
+      const read = h.sessionSpecs.at(-1)?.currentInput;
+      if (!read) throw new Error("The backend was not given its hold owner's input check.");
+      return read({ text, ...(browserSlots ? { browserSlots } : {}) }).text;
+    };
+    return { h, offer, prompted, readInput };
   }
 
   // The captain's ask that the wake expire after 5 minutes, whatever became of the word that it did.
@@ -918,23 +925,26 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     ["offers the slot while it is held", minutes(4), HELD, ENDED],
     ["says the offer ended once its hold ran out", minutes(5), ENDED, HELD],
   ])("on a prompt that waited behind a turn, %s", async (_how, waited, said, unsaid) => {
-    const { h, offer } = await offeredASlot(fakeQueuedSteerCrewmate());
-    const prompts = h.crewmate.promptCalls.length;
+    const { h, offer, prompted, readInput } = await offeredASlot(fakeQueuedSteerCrewmate());
+    const prompts = prompted.mock.calls.length;
     offer();
     await tick();
     hostNow += waited;
     await h.endTurn();
-    const told = h.crewmate.promptCalls.slice(prompts).join("\n");
+    const handed = prompted.mock.calls.slice(prompts);
+    expect(handed.map(([text]) => text).join("\n")).toContain(HELD);
+    const told = handed.map(readInput).join("\n");
     expect(told).toContain(said);
     expect(told).not.toContain(unsaid);
   });
 
   it("steers into a running turn word that an offer ended, when its hold ran out on the way", async () => {
-    const { h, offer } = await offeredASlot();
+    const { h, offer, readInput } = await offeredASlot();
     hostNow += minutes(5);
     offer();
     await tick();
-    const steered = h.crewmate.steer.mock.calls.map(([text]) => text).join("\n");
+    expect(h.crewmate.steer.mock.calls.map(([text]) => text).join("\n")).toContain(HELD);
+    const steered = h.crewmate.steer.mock.calls.map(readInput).join("\n");
     expect(steered).toContain(ENDED);
     expect(steered).not.toContain(HELD);
   });

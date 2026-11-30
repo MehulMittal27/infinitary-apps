@@ -29,7 +29,7 @@ import { RunWatcher } from "./runWatch";
 import { ModelWaitError, NotAcceptedError } from "./taskMoves";
 import type { Ticker } from "./ticker";
 import type { OpenCallFact } from "./turnWakes";
-import { laneText, laneTurnText, renderWake, type WakeBody } from "./wakes";
+import { laneText, laneTurnInput, renderWake, type WakeBody } from "./wakes";
 import { mergesInOwnBatch } from "./workShape";
 
 /**
@@ -462,7 +462,7 @@ export class CrewWatch {
         await this.core.steer.steerIntoTurn(
           task,
           task.session,
-          laneTurnText(due),
+          laneTurnInput(due),
           ids,
           pictures.images,
         );
@@ -514,7 +514,7 @@ export class CrewWatch {
       const resumed = await this.core.sessions.resumeTask(taskId);
       // Read again: a wake may have ended while the conversation opened.
       const current = ids.flatMap((id) => this.core.options.inbox.get(id) ?? []);
-      void this.core.turns.runTurn(resumed, laneTurnText(current), ids, pictures.images);
+      void this.core.turns.runTurn(resumed, laneTurnInput(current), ids, pictures.images);
     } catch (caught) {
       // Waiting for a model is no refused delivery: the rows go back
       // unspent, and the lane holds until a model can take it.

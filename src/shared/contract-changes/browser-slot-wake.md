@@ -6,4 +6,7 @@ A computer that runs work keeps its own wait list for a task browser, and sends 
 It keeps that list only for a home that lists this change: with an older home, a refused open joins no list and its words promise no wake.
 It checks the list again as each connection sends either kind, so neither reaches an older home after a reconnect.
 It makes a wake only while its connection can send it; a task whose turn comes without one keeps the turn, and its wake goes to the next home that lists this change.
-No clock reading crosses: that computer alone judges whether an offered slot still stands as it hands the home's prompt or steer to the task's model, and an `input_read` or an undelivered steer names the words the home sent.
+`inf:session:prompt` and `inf:session:steer` take optional `browserSlots`, each with an offer's once-name and its start and end offsets in UTF-16 code units, separately from the text.
+The home marks only host-generated offer ranges, including in recovered lane input; text without those ranges remains literal even when it quotes an exact marker.
+The same `browser-slot-wake` capability gates the wait list, so an older peer receives no new offer to validate.
+No clock reading crosses: that computer alone judges whether an offered slot still stands when its backend consumes the prepared input, and an `input_read` or an undelivered steer names the words the home sent.
