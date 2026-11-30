@@ -30,6 +30,7 @@ import { offeredSignIn } from "../browser/savedSignInGrants";
 import type {
   BrowserFrameSink,
   BrowserReturned,
+  BrowserSlot,
   CrewmateBrowser,
   PageUnanswered,
   ProjectPage,
@@ -96,6 +97,8 @@ export type PlacedBrowsersOptions = {
   onReturned: (taskId: string, returned: BrowserReturned) => void;
   /** Nothing answers at a task's page there: its crewmate's one wake for that outage. */
   onUnanswered?: (taskId: string, unanswered: PageUnanswered) => void;
+  /** A task there has its turn for a browser, or keeps its place: its crewmate's wake. */
+  onSlot?: (taskId: string, slot: BrowserSlot) => void;
   now?: () => number;
   log?: (line: string) => void;
 };
@@ -170,6 +173,9 @@ export class PlacedBrowsers implements PlacedBrowserSink {
           once: event.once,
           ...(event.start ? { start: event.start } : {}),
         });
+        return;
+      case "slot":
+        this.options.onSlot?.(task, { held: event.held, once: event.once });
         return;
       case "sign-in":
         // A retired copy from an older computer: nothing on this Mac keeps one.
@@ -829,6 +835,16 @@ export class HomeBrowsers {
   closeTask(taskId: string, options: { gone?: boolean } = {}): void {
     if (this.there.holds(taskId)) this.there.closeTask(taskId);
     else this.local.closeTask(taskId, options);
+  }
+
+  /** Whether the task is in line for a browser on this Mac; a computer that runs work keeps its own line. */
+  isWaiting(taskId: string): boolean {
+    return this.local.isWaiting(taskId);
+  }
+
+  /** A new run of this Mac's browsers: these tasks of its own that were in line are woken. */
+  resumeWaiting(taskIds: readonly string[]): void {
+    this.local.resumeWaiting(taskIds);
   }
 
   /** This app quits: its own browsers go; a browser on another computer goes with that computer's run. */

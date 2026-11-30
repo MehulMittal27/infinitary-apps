@@ -102926,6 +102926,28 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "slot"
+                      },
+                      "held": {
+                        "type": "boolean"
+                      },
+                      "once": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "held",
+                      "once"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "sign-in"
                       },
                       "site": {

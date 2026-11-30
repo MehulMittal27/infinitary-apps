@@ -58,6 +58,8 @@ export function startTaskBrowsers(options: {
     // wake for that outage (docs/task-browser.md, "When nothing answers").
     onUnanswered: (taskId, unanswered) =>
       cardStack()?.cardActions.pageUnanswered(taskId, unanswered),
+    // A waiting task's turn for a browser is its crewmate's wake (docs/task-browser.md, "Waiting for a free browser").
+    onSlot: (taskId, slot) => cardStack()?.cardActions.browserSlot(taskId, slot),
     // A stopped page is kept in its task's folder, so a restart can open it again.
     kept: keptPagesIn((taskId) => join(paths.crewmatesDir, taskId)),
     // A page's saved start, beside it, run when nothing answers there.
@@ -83,6 +85,7 @@ export function startTaskBrowsers(options: {
     onReturned: (taskId, returned) => cardStack()?.cardActions.browserReturned(taskId, returned),
     onUnanswered: (taskId, unanswered) =>
       cardStack()?.cardActions.pageUnanswered(taskId, unanswered),
+    onSlot: (taskId, slot) => cardStack()?.cardActions.browserSlot(taskId, slot),
   });
   // A change takes effect at once in every open browser, here and on each computer that runs work.
   privateSites.onChange((sites) => {
@@ -108,7 +111,7 @@ export async function openTaskChannel(options: {
   /** Where a Claude crewmate's shell that names itself is kept (docs/axi-commands.md, "Never the crew's"). */
   shellGroups?: Pick<ShellGroups, "add">;
   /** The task browsers, which go with their tasks. */
-  browsers: Pick<HomeBrowsers, "fact" | "closeTask"> | undefined;
+  browsers: Pick<HomeBrowsers, "fact" | "closeTask" | "isWaiting"> | undefined;
 }): Promise<AxiChannel | undefined> {
   const { host, tasks, browsers } = options;
   const taskCommands = host.axiProcess
@@ -138,12 +141,14 @@ export async function openTaskChannel(options: {
         // start, so its close is heard too; only one the close already ended is not.
         const fact = browsers?.fact(taskId);
         const browserLive = fact !== undefined && (fact.state === "open" || canOpenAgain(fact));
-        if (!browserLive && !taskCommands?.granted(taskId)) continue;
+        const heard = browserLive || browsers?.isWaiting(taskId) === true;
+        if (!heard && !taskCommands?.granted(taskId)) continue;
         const status = tasks.get(taskId)?.status;
         if (status !== "done" && status !== "dropped") continue;
         // A closed task's key answers nothing more, whatever its browser did.
         taskCommands?.revoke(taskId);
-        if (browserLive) browsers?.closeTask(taskId);
+        // A task waiting for a browser leaves the line, its stopped page with it.
+        if (heard) browsers?.closeTask(taskId);
       }
     });
   }

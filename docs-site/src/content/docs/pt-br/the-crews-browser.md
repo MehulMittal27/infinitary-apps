@@ -1,5 +1,5 @@
 ---
-source: d48d479419254865
+source: be6917643621d1ff
 title: O navegador da tripulação
 description: Um tripulante pode abrir sites em um navegador próprio para a tarefa dele. Acompanhe o trabalho, assuma o controle quando uma página precisar de você e decida quais dos seus logins as próximas tarefas podem usar.
 ---
@@ -31,6 +31,9 @@ Quando uma página precisa de um login, um código ou um pagamento, o tripulante
 
 O navegador para quando o tripulante o fecha, quando você aperta **Parar o navegador**, quando a tarefa dele é encerrada, depois de 30 minutos sem uso enquanto ninguém acompanha, ou quando o Infinitary é fechado.
 Um computador roda no máximo quatro navegadores de tarefa ao mesmo tempo.
+Quando nenhum está livre, o tripulante que pede um espera na fila daquele computador, por ordem de chegada.
+Quando um fica livre, o Infinitary acorda o primeiro tripulante da fila e o reserva para ele por 5 minutos.
+O que você mesmo abre não entra na fila: só quatro navegadores já abertos impedem você, e o tripulante cujo navegador reservado você ocupou continua em primeiro.
 
 ## Acompanhar o trabalho {#watch-it-work}
 

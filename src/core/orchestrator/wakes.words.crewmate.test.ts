@@ -868,6 +868,20 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         "The captain opened your task's page in its browser at http://localhost:5173/settings and is waiting there, but nothing answers at localhost:5173: a connection to it was refused on the computer that runs this task, so the program that served it has stopped. Infinitary ran the --start command you saved for it, `pnpm dev`, but nothing answered within the seconds you gave, so it stopped it; its output is in /tasks/t1/temp/page-start.log. If the captain should still see it, start it again, running it in the background so it outlives your command, and open http://localhost:5173/settings again with `infinitary-browser-axi open <url>`, or with `infinitary-browser-axi open <url> --start '<command>' --within <seconds>` so Infinitary starts it itself next time; the captain's view shows the page once it loads. You are told this once for this outage.",
     },
   ],
+  "browser-slot": [
+    {
+      name: "its turn: a slot is held for it",
+      wake: { facts: { kind: "browser-slot", held: true } },
+      words:
+        "A task browser slot is held for this task for 5 minutes from when this was sent, on the computer your task runs on. If you still need a page, open it now with `infinitary-browser-axi open <url>`. After those 5 minutes the slot goes to the next task in line, and a later open that is refused joins the line at its end.",
+    },
+    {
+      name: "after a restart with every slot held for tasks ahead",
+      wake: { facts: { kind: "browser-slot", held: false } },
+      words:
+        "Infinitary restarted, which closed every task browser. This task keeps its place in line for a browser, and you will be woken again when a slot is held for it. Do other work or end your turn meanwhile.",
+    },
+  ],
   "attachments-dropped": [
     {
       name: "over prose",

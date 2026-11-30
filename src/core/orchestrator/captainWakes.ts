@@ -21,6 +21,7 @@ import type { Through } from "@shared/through";
 import { browserCommand } from "../browser/commandWords";
 import { FROM_THE_COMMAND } from "../integrations/commandWords";
 import { appCardThreadPreamble } from "../prompts/appCardThread";
+import { browserSlotWords } from "../prompts/browserSlot";
 import {
   ABANDON,
   APPROVE_AND_BUILD,
@@ -213,6 +214,15 @@ export type CaptainFacts =
       url: string;
       /** The saved start the host ran first and how it failed (docs/task-browser.md, "Starting a page again"). */
       start?: { command: string; exit?: number | null; ranOut?: true; log: string };
+    }
+  | {
+      /**
+       * The task's turn in line for a browser (docs/task-browser.md,
+       * "Waiting for a free browser").
+       */
+      kind: "browser-slot";
+      /** A slot is held for it from now; otherwise it only keeps its place. */
+      held: boolean;
     }
   | {
       /**
@@ -706,6 +716,7 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
     ].join("\n"),
   "browser-returned": (facts) => renderBrowserReturned(facts),
   "page-unanswered": (facts) => pageUnansweredWords(facts),
+  "browser-slot": (facts) => browserSlotWords(facts),
   "answer-missing": (facts) => renderAnswerMissing(facts),
   "taken-back": (facts) => renderTakenBack(facts),
 };

@@ -133,7 +133,7 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     NOTICE_MAX: physical("clipped with an ellipsis; the rest of the notice is not kept"),
   },
   "src/core/browser/taskBrowsers.ts": {
-    TASK_BROWSERS_MAX: physical("refused in words; stop one, or try again once one closes"),
+    TASK_BROWSERS_MAX: physical("refused in words; the crewmate waits in line and is woken"),
   },
   "src/core/browser/window.ts": {
     FOLD_MIN: physical("a repeat folds to a pointer naming the line of its first copy"),

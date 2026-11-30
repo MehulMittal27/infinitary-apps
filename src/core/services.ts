@@ -1406,6 +1406,14 @@ export async function createServices(
       now: ticker.now,
       broadcastEvent,
     });
+  // Every browser went with the last run, so the tasks in line for one here are woken.
+  if (!options.paused)
+    browsers?.resumeWaiting(
+      tasks
+        .list()
+        .filter((task) => !task.deviceId && task.status !== "done" && task.status !== "dropped")
+        .map((task) => task.id),
+    );
   // A cut-off recorded or cleared is heard now, not at the next tick: a
   // held lane goes on the moment its account serves again, and so does a
   // paused seat.

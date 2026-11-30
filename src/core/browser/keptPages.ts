@@ -12,7 +12,10 @@ import { z } from "zod";
  * fact - the address, bare when the captain signed in - and the project
  * folder its page served, if any, and the signed-in sites the task may use,
  * by entry id, so its next browser keeps them after a restart
- * (docs/task-browser.md, "Signed-in sites"). The task's close removes it.
+ * (docs/task-browser.md, "Signed-in sites"). It also holds the task's
+ * place in this computer's wait list for a browser, which a task keeps with
+ * or without a stopped page (docs/task-browser.md, "Waiting for a free
+ * browser"). The task's close removes both.
  */
 
 export const KEPT_PAGE_FILE_NAME = "browser.json";
@@ -21,8 +24,8 @@ type StoppedFact = Extract<TaskBrowserFact, { state: "stopped" }>;
 
 const stoppedFactSchema = taskBrowserFactSchema.options[1];
 
-const keptPageSchema = z.object({
-  fact: stoppedFactSchema,
+const keptFileSchema = z.object({
+  fact: stoppedFactSchema.optional(),
   /** The project folder its page served, so Open again serves it afresh. */
   served: z
     .object({
@@ -33,65 +36,84 @@ const keptPageSchema = z.object({
     .optional(),
   /** The signed-in sites the task may use: site to entry id. */
   saved: z.record(z.string().min(1), z.string().min(1)).optional(),
+  /** Its place in line for a browser: the earliest `since` is first. */
+  waiting: z.object({ since: z.number() }).optional(),
 });
+
+type KeptFile = z.infer<typeof keptFileSchema>;
 
 export type KeptPage = {
   fact: StoppedFact;
-  served?: z.infer<typeof keptPageSchema>["served"];
+  served?: KeptFile["served"];
   saved?: Record<string, string>;
 };
 
-/** Where each task's stopped page is kept; a task with no folder keeps none. */
+/** Where each task's stopped page and place in line are kept; a task with no folder keeps neither. */
 export type KeptPages = {
   read: (taskId: string) => KeptPage | undefined;
   write: (taskId: string, page: KeptPage) => void;
+  /** The stopped page goes; a place in line stays. */
   remove: (taskId: string) => void;
+  /** When the task joined the wait list, or nothing when it has no place there. */
+  waiting: (taskId: string) => number | undefined;
+  /** Keeps the task's place in line, or with no time drops it; the stopped page stays. */
+  setWaiting: (taskId: string, since: number | undefined) => void;
 };
 
 export function keptPagesIn(folderOf: (taskId: string) => string | undefined): KeptPages {
-  const fileOf = (taskId: string): string | undefined => {
+  const load = (taskId: string): KeptFile | undefined => {
     const folder = folderOf(taskId);
-    return folder ? join(folder, KEPT_PAGE_FILE_NAME) : undefined;
+    if (!folder) return undefined;
+    try {
+      const text = readFileSync(join(folder, KEPT_PAGE_FILE_NAME), "utf8");
+      const parsed = keptFileSchema.safeParse(JSON.parse(text));
+      return parsed.success ? parsed.data : undefined;
+    } catch {
+      // A missing or unreadable file keeps nothing.
+      return undefined;
+    }
+  };
+  /** The file whole, or no file once it would keep nothing. */
+  const save = (taskId: string, file: KeptFile): void => {
+    const folder = folderOf(taskId);
+    if (!folder) return;
+    try {
+      const path = join(folder, KEPT_PAGE_FILE_NAME);
+      if (!file.fact && !file.waiting) {
+        rmSync(path, { force: true });
+        return;
+      }
+      mkdirSync(folder, { recursive: true, mode: 0o700 });
+      const next = `${path}.next`;
+      writeFileSync(next, `${JSON.stringify(file)}\n`, { mode: 0o600 });
+      chmodSync(next, 0o600);
+      renameSync(next, path);
+    } catch (error) {
+      // After a restart the task then reads as it was kept before: its page or place may be old.
+      console.warn(
+        `[task-browser] could not keep a task's browser file: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   };
   return {
     read: (taskId) => {
-      const path = fileOf(taskId);
-      if (!path) return undefined;
-      try {
-        const parsed = keptPageSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
-        if (!parsed.success) return undefined;
-        const { fact, served, saved } = parsed.data;
-        return { fact, ...(served ? { served } : {}), ...(saved ? { saved } : {}) };
-      } catch {
-        // A missing or unreadable file keeps no page.
-        return undefined;
-      }
+      const file = load(taskId);
+      if (!file?.fact) return undefined;
+      const { fact, served, saved } = file;
+      return { fact, ...(served ? { served } : {}), ...(saved ? { saved } : {}) };
     },
     write: (taskId, page) => {
-      const folder = folderOf(taskId);
-      if (!folder) return;
-      try {
-        mkdirSync(folder, { recursive: true, mode: 0o700 });
-        const path = join(folder, KEPT_PAGE_FILE_NAME);
-        const next = `${path}.next`;
-        writeFileSync(next, `${JSON.stringify(page)}\n`, { mode: 0o600 });
-        chmodSync(next, 0o600);
-        renameSync(next, path);
-      } catch (error) {
-        // A page not kept is read as no browser after a restart, as before.
-        console.warn(
-          `[task-browser] could not keep a stopped page: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
+      const waiting = load(taskId)?.waiting;
+      save(taskId, { ...page, ...(waiting ? { waiting } : {}) });
     },
     remove: (taskId) => {
-      const path = fileOf(taskId);
-      if (!path) return;
-      try {
-        rmSync(path, { force: true });
-      } catch {
-        // A file that cannot be removed is read again only as a stopped page.
-      }
+      const waiting = load(taskId)?.waiting;
+      save(taskId, waiting ? { waiting } : {});
+    },
+    waiting: (taskId) => load(taskId)?.waiting?.since,
+    setWaiting: (taskId, since) => {
+      const { waiting: _before, ...page } = load(taskId) ?? {};
+      save(taskId, { ...page, ...(since === undefined ? {} : { waiting: { since } }) });
     },
   };
 }

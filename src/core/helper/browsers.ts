@@ -95,6 +95,8 @@ type Watching = { sink: BrowserFrameSink; unwatch: () => void };
 
 /** A home that hears a page nothing answers at (`page-unanswered.md`). */
 const PAGE_UNANSWERED = contractChange("page-unanswered");
+/** A home that wakes a task in line for a browser (`browser-slot-wake.md`). */
+const BROWSER_SLOT_WAKE = contractChange("browser-slot-wake");
 
 export class ComputerBrowsers {
   /** The tasks whose browser has said anything here: the facts the home asks for. */
@@ -106,6 +108,8 @@ export class ComputerBrowsers {
   /** A picture being sent per task, and the newest one that came meanwhile. */
   private readonly sending = new Map<string, { next?: HostBrowserFrame }>();
   private closed = false;
+  /** Whether this run has woken the tasks the last one left in line. */
+  private resumed = false;
   readonly browsers: TaskBrowsers;
 
   private constructor(
@@ -138,6 +142,10 @@ export class ComputerBrowsers {
         if (!listsChange(options.homeChanges?.() ?? null, PAGE_UNANSWERED)) return;
         this.event(task, { kind: "unanswered", ...unanswered });
       },
+      // A waiting task's wake, only to a home that wakes it: with an older
+      // one, a refused open joins no line (`browser-slot-wake.md`).
+      onSlot: (task, slot) => this.event(task, { kind: "slot", ...slot }),
+      slotWakes: () => listsChange(options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE),
       // A stopped page is kept in its task's folder here, beside its stops.
       // A page's saved start beside it, run here when nothing answers there.
       ...(options.taskFolder
@@ -218,6 +226,18 @@ export class ComputerBrowsers {
     this.unwatch(task);
     this.browsers.closeTask(task);
     this.channel.revoke(task);
+  }
+
+  /**
+   * The home answered. The first time one that wakes waiting tasks does,
+   * those the last run left in line here are woken, as every browser went
+   * with it.
+   */
+  homeReached(): void {
+    if (this.closed || this.resumed) return;
+    if (!listsChange(this.options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE)) return;
+    this.resumed = true;
+    this.browsers.resumeWaiting(this.options.heldTasks?.() ?? []);
   }
 
   /** The home is out of reach: nobody watches from there now, so an unused browser may stop. */
@@ -441,6 +461,7 @@ export class ComputerBrowsers {
 type BrowserOrderEvent =
   | { kind: "note"; text: string }
   | { kind: "returned"; site: string; after?: string; saved?: true; once: string }
+  | { kind: "slot"; held: boolean; once: string }
   | {
       kind: "unanswered";
       site: string;

@@ -71,6 +71,7 @@ import { type ProjectServer, serveProjectFolder } from "./projectServer";
 import { isPageNoise } from "./reading";
 import { SavedSignInGrants } from "./savedSignInGrants";
 import { SiteAsks } from "./siteAsks";
+import { SlotLine } from "./slotLine";
 import type {
   BrowserFrameSink,
   CrewmateBrowser,
@@ -79,6 +80,7 @@ import type {
 } from "./taskBrowserOptions";
 import { type SignedInSite, signInSite } from "./webSignIns";
 
+export type { BrowserSlot } from "./slotLine";
 export type {
   BrowserFrameSink,
   BrowserReturned,
@@ -254,6 +256,8 @@ export class TaskBrowsers {
   private readonly grants: SavedSignInGrants;
   private readonly asks: SiteAsks;
   private readonly outages: PageOutages;
+  /** The tasks in line for a browser here, and the slots held for them. */
+  private readonly slots: SlotLine;
   /** The private sites list as last read: what the guard and the policy check a name against. */
   private sites: readonly string[] = [];
   /**
@@ -269,6 +273,16 @@ export class TaskBrowsers {
     this.idleMs = options.idleMs ?? TASK_BROWSER_IDLE_MS;
     this.timer = options.timer ?? defaultTimer;
     this.session = options.session ?? randomUUID();
+    this.slots = new SlotLine({
+      max: this.max,
+      session: this.session,
+      open: this.browsers,
+      timer: this.timer,
+      now: options.now ?? Date.now,
+      kept: options.kept,
+      wake: options.onSlot,
+      wakes: options.slotWakes,
+    });
     // The core exists before its owners; they read each other through it once built.
     const core: BrowsersCore = {
       options,
@@ -276,6 +290,7 @@ export class TaskBrowsers {
       browsers: this.browsers,
       stopped: this.stopped,
       max: this.max,
+      slots: this.slots,
       timer: this.timer,
       lastBook: (taskId) => this.books.get(taskId) ?? 0,
       fact: (taskId) => this.fact(taskId),
@@ -330,6 +345,19 @@ export class TaskBrowsers {
     this.sites = [...sites];
     for (const browser of this.browsers.values()) browser.guard?.recheck?.();
     void this.keptGuard?.then((guard) => guard?.recheck?.());
+  }
+
+  /** Whether the task is in line for a browser here. */
+  isWaiting(taskId: string): boolean {
+    return this.slots.has(taskId);
+  }
+
+  /**
+   * A new run, whose browsers are all gone: each of these tasks that was in
+   * line is woken (docs/task-browser.md, "Waiting for a free browser").
+   */
+  resumeWaiting(taskIds: readonly string[]): void {
+    this.slots.resume(taskIds);
   }
 
   get openCount(): number {
@@ -835,7 +863,7 @@ export class TaskBrowsers {
       if (this.browsers.has(taskId)) {
         return { ok: false, text: "This task's browser opened meanwhile; press the button again." };
       }
-      if (this.browsers.size >= this.max) {
+      if (this.slots.refusal(taskId, true)) {
         return {
           ok: false,
           text: `${NUMBER_WORDS[this.max] ?? this.max} task browsers are already open on ${HERE.this}. Stop one, then press the button again.`,
@@ -998,6 +1026,8 @@ export class TaskBrowsers {
   closeTask(taskId: string, options: { gone?: boolean } = {}): void {
     // A closed task's build is never started again, and one the host started stops.
     this.options.starts?.forget(taskId);
+    // Before its browser stops, so the slot that frees is never held for it.
+    this.slots.leave(taskId);
     // A page from the project the captain opened is his own: the task's
     // close leaves it running, and only the task's removal stops it.
     if (this.browsers.get(taskId)?.captains && !options.gone) return;
@@ -1024,6 +1054,8 @@ export class TaskBrowsers {
    * again starts it there (docs/task-browser.md, "After a restart").
    */
   closeAll(): void {
+    // First, so no browser stopping now holds a slot for a task this run cannot wake.
+    this.slots.close();
     for (const [taskId, browser] of [...this.browsers]) {
       const fact = this.fact(taskId);
       // A page the captain's own click opened holds none of the task's sign-ins; the task keeps them.
@@ -1055,12 +1087,31 @@ export class TaskBrowsers {
   /**
    * A fresh browser for the task, about to load `url`; `opened` is its
    * timeline line. With `kept` its first page opens in the kept profile.
+   * It takes its slot at once, so opens that come together never pass the
+   * limit, and any browser but the captain's own page takes the task out of
+   * line.
    */
   private async start(
     taskId: string,
     url: string,
     opened: string,
     options: { captains?: boolean; kept?: boolean } = {},
+  ): Promise<Browser | undefined> {
+    const done = this.slots.starting(taskId);
+    try {
+      const browser = await this.launch(taskId, url, opened, options);
+      if (browser && !options.captains) this.slots.leave(taskId);
+      return browser;
+    } finally {
+      done();
+    }
+  }
+
+  private async launch(
+    taskId: string,
+    url: string,
+    opened: string,
+    options: { captains?: boolean; kept?: boolean },
   ): Promise<Browser | undefined> {
     const allowed = this.allowanceOf(taskId);
     // A page the captain's own click opens is his, signed in to nothing of the task's.
@@ -1536,6 +1587,8 @@ export class TaskBrowsers {
       }
       this.options.onChange?.(taskId);
     }
+    // Last, once the stop is kept and told: the slot it frees goes to the line.
+    this.slots.settle();
   }
 
   /** The project folder a browser's page serves, as Open again needs it. */
@@ -1624,7 +1677,7 @@ export class TaskBrowsers {
       server?.close();
       return { ok: false, text: check.reason };
     }
-    if (this.browsers.size >= this.max) {
+    if (this.slots.refusal(taskId, true)) {
       server?.close();
       return {
         ok: false,

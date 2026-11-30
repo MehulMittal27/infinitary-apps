@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "browser-waits-in-line",
+      "kind": "fix",
+      "title": "A crewmate waiting for a browser is told when one frees",
+      "body": "A computer runs four task browsers at once. A crewmate that asks for another now waits in line, and Infinitary wakes it when one frees, holding that browser for it for 5 minutes. Before, it was told its browser would open once one closed, and nothing happened.",
+      "area": "crewmates",
+      "noPicture": "Nothing on screen changes: the crewmate is told to wait, and is woken when its turn comes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -820,6 +820,25 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     expect(told()).toEqual([wake]);
   });
 
+  // The captain's ask that the oldest waiting task get one durable wake when a browser frees
+  // (docs/task-browser.md, "Waiting for a free browser").
+  it("wakes the crewmate once for its turn in the browser wait list, by the wake's name", async () => {
+    const h = await crewmateWithBrowser();
+    await h.endTurn();
+    const prompts = h.crewmate.promptCalls.length;
+    const slot = { held: true, once: "browser-slot:run-1:t5:1" };
+    h.supervisor.cardActions.browserSlot(h.taskId, slot);
+    await tick();
+    expect(h.crewmate.promptCalls.slice(prompts)).toEqual([
+      renderWake({ facts: { kind: "browser-slot", held: true } }),
+    ]);
+    expect(h.inbox.woken(h.taskId, slot.once)).toBe(true);
+    await h.endTurn();
+    h.supervisor.cardActions.browserSlot(h.taskId, slot);
+    await tick();
+    expect(h.crewmate.promptCalls).toHaveLength(prompts + 1);
+  });
+
   // The captain's words on INF-155's sign-in card: "i clicked "open browser",
   // finished the sign in process and came back. but the card is still here".
   it("takes a request card down when the captain returns the browser he took from its record, leaving a plain door", async () => {

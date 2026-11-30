@@ -18,6 +18,7 @@ import type { AnswerProbe } from "./pageAnswers";
 import type { PageStarts } from "./pageStarts";
 import type { ProjectServer } from "./projectServer";
 import type { SignInStore } from "./savedSignInGrants";
+import type { BrowserSlot } from "./slotLine";
 
 /**
  * One task's browser, as its crewmate's command reaches it
@@ -53,6 +54,15 @@ export type TaskBrowsersOptions = {
    * control").
    */
   onReturned?: (taskId: string, returned: BrowserReturned) => void;
+  /**
+   * A task in line for a browser here has its turn, or keeps its place after
+   * a restart (docs/task-browser.md, "Waiting for a free browser"): its
+   * crewmate's wake, named by `once` so the inbox queues it once. With none,
+   * a refused open joins no line.
+   */
+  onSlot?: (taskId: string, slot: BrowserSlot) => void;
+  /** Whether that wake would arrive now; yes when absent. */
+  slotWakes?: () => boolean;
   max?: number;
   idleMs?: number;
   /** Runs `fn` after `ms` and answers its cancel; injected so a test drives the clock. */

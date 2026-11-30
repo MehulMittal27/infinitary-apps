@@ -30,12 +30,27 @@ The command is granted where the browser binds (`CrewSupervisor.browserHooks`): 
 The browser stays open across the crewmate's turns.
 It stops on `infinitary-browser-axi stop`, on the captain's Stop browser, when its task closes done or dropped (except a browser the captain's own click on a page from the project started, which is the captain's, below), after half an hour with no command while nobody watches it and the captain does not hold it, when its page stops working, or when the app quits.
 Whatever stopped it is told to the crewmate once, and the next open is a fresh browser, signed in only where the task may still use a kept sign-in ("What a task keeps").
-At most four task browsers run on this Mac at once; the next one is refused in words, and none is stopped to make room.
+At most four task browsers run on this Mac at once; the next one is refused in words and waits in line ("Waiting for a free browser"), and none is stopped to make room.
 One command runs at a time per task, in the order they came, and each answers within 30 seconds, in words when the page did not finish.
 
 `TaskBrowsers` (`src/core/browser/taskBrowsers.ts`) is the one owner of every task browser and every word a crewmate reads from one.
 It composes its parts over one typed core (`BrowsersCore`, `browserRecord.ts`, with each browser's record): the crewmate's commands (`crewmateCommands.ts`), the input actions (`pageActions.ts`), signed-in sites (`savedSignInGrants.ts`), each browser's notices (`pageNotices.ts`), the files it writes to the evidence folder (`evidenceFiles.ts`), a site's asks (`siteAsks.ts`) and whether anything answers at a page's loopback address (`pageOutages.ts`).
 Callers drive every browser through `TaskBrowsers`, and import the shapes and words they share from the part that owns them.
+
+### Waiting for a free browser
+
+Each computer that runs task browsers keeps its own wait list (`SlotLine`, `src/core/browser/slotLine.ts`).
+A crewmate's open with no slot for it joins the list, first come, and asking again keeps the one place.
+The refusal says the task is in line and will be woken when a browser frees and its turn comes, and to do other work or end its turn meanwhile.
+Each time a slot frees, however its browser stopped, it is held for 5 minutes (`SLOT_HOLD_MS`) for the task first in line that holds none, and that task's crewmate is woken once with a `browser-slot` wake through its durable inbox, named for that hold (`browser-slot:<session>:<task>:<n>`).
+While it is held, another crewmate's open that would need it is refused and joins the list behind.
+A hold that runs out takes its task out of the list and passes the slot to the next; a later refused open joins at the end.
+The captain's own opens ignore every hold and are refused only with four browsers open or opening.
+When one takes a held slot, the newest hold gives way: that task keeps its place, and is woken again when a slot is next held for it.
+A task leaves the list when it closes, or when a browser of its own opens by any way but the captain's click on a page from the project, which is the captain's browser, not the crewmate's.
+A browser takes its slot as it starts to open, so opens that arrive together never run a fifth.
+Each place is kept in the task's `browser.json` ("After a restart"), as `waiting.since`: the earliest is first.
+Every change to the list is made and kept in one synchronous step, so tasks that join or leave at once lose no place.
 
 ## Where a page may go
 
@@ -411,9 +426,12 @@ The card's line says `this card's browser has stopped` in both cases.
 
 A stopped browser's page is kept with its task (`KeptPages`, `src/core/browser/keptPages.ts`): one owner-only file, `browser.json`, in the task's own folder on the computer that runs its browser, beside its registered stops (`docs/leftover-programs.md`).
 It holds the stopped fact, with the address bare when the captain signed in, the project folder its page served, if any, and the kept sign-ins the task may still use (`saved`, "What a task keeps").
+It also holds the task's place in the wait list (`waiting`, "Waiting for a free browser"), with or without a stopped page; the rules below for writing and removing the page leave that place as it is, and the task's close removes both.
 Each stop with a reason writes it; the app's quit writes each open browser's page as stopped by the quit (`quit: true`, with `stopped` read as `gone` by a reader without the field); a browser that opens removes it; the task's close removes it, so a closed task's build is never brought back.
 After a restart the first read of the task's browser reads the file as its stopped browser (`TaskBrowsers.endedOf`), with the session and generation it had, so a card from before the restart still names it and Open again, or a card's press, starts it there.
 A computer that runs work answers the home's facts for each task it holds, not only the browsers that spoke since its start (`heldTasks`, `src/core/helper/browsers.ts`), so its restart keeps the page too.
+A restart ends every browser, so each open task still in the wait list is woken, in line order (`resumeWaiting`): a slot is held for the first four, and any others hear that they keep their place.
+This Mac does it as it starts, and a computer that runs work the first time a home that wakes waiting tasks answers it.
 The view then reads `This browser stopped when Infinitary quit.` or its earlier reason, with Open again, instead of `This task has no browser on this computer.`
 
 ### When nothing answers
@@ -782,6 +800,7 @@ The captain reads and drives it from the home as the captain does one here (`Pla
 - Take control, the captain's input, Return control, Stop browser, Open again, a request card's pause and the task's close are orders to that computer (`browserOrders`, `src/shared/workBrowsers.ts`), answered there by the same rules.
   Out of reach, each is refused in words and nothing is done.
 - What that computer has the home do once - a line on the task's timeline, the crewmate's wake on a return - arrives as a work request that the conversation's ledger answers once (`inf:work:browser-event`, `docs/helper.md` "Holding a conversation").
+  It keeps its own wait list ("Waiting for a free browser"), and a waiting task's wake arrives as the `slot` event; that computer keeps the list only for a home that lists the `browser-slot-wake` change, so with an older home a refused open says to try again later and promises no wake.
   Its stopped pages are kept in each task's folder there, and a page nothing answers at is checked there; the crewmate's wake for it arrives as the `unanswered` event, which that computer sends only to a home that lists the `page-unanswered` change, so an older home wakes nobody.
 - That computer keeps its own signed-in sites, in its own kept profile and its own `WebSignIns`, and nothing of a sign-in crosses between computers (`kept-sign-ins`, `src/shared/contract-changes/`).
   A crewmate's sign-in request there reaches the home on its card with its mark (`signIn` on `browserHandoff`, `browser-sign-in-mark`), and the home's request card pause sends it back, so the captain's take opens that computer's kept profile; a home without the change drops the mark, and that sign-in ends with the browser.
@@ -882,6 +901,8 @@ It also holds every line of a long page with its words and whether the window sh
 `taskBrowsers.actions.test.ts` also holds every action on a human check's control refused before anything reaches the page, while the rest of the page stays the crewmate's.
 `taskBrowsers.handoff.test.ts` holds `withdraw` keeping the browser and its pages and handing the commands back, refused with nothing waiting and once the captain holds the browser.
 `taskBrowsers.reading.test.ts` also holds the background notice that the page itself loaded, the no-route notice and lead, and the passkey notice.
+`taskBrowsers.waiting.test.ts` holds the wait list: first come with one place each, the hold against a newer task and its 5 minutes, leaving on a close or an open, the captain's open during a hold, opens that arrive together, and every waiting task woken after a restart.
+`homeTaskBrowsers.test.ts`, `cardActions.browser.test.ts` and `helper/browsers.test.ts` hold a closed task leaving the list, the wake reaching its crewmate once, and a computer that runs work waking through a home that lists the change.
 `taskBrowsers.asks.test.ts` holds a site's asks: every ask no while the crewmate drives, a permission waiting for Allow once or Not now one at a time, going when its call ends and taken back at Return control, and a passkey told no on the built-in engine, told no in Chrome away from its computer or once the captain moves away, and run behind Show Chrome window at it.
 `taskBrowsers.copy.test.ts` holds a site's copy: writes allowed from Take control until Return control, the page's copy carried back only for a window on another computer, and a right click left to the browser answered as `menu`; `placedBrowsers.test.ts` holds both coming back from that computer.
 `tests/e2e/task-browser-copy.spec.ts` drives the real view, guard and Electron host while the captain holds the page: a drag on the picture selects the page's words and lets the site write the clipboard, a right click opens the window's Copy, Paste and Select All and its Select All reaches the page, and Return control takes the write back; it answers the window's menu itself and never touches the clipboard.

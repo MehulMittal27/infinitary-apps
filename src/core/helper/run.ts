@@ -596,7 +596,10 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       .then((held) => {
         conversationsHeld = held;
         if (stopped) held.host.stopping();
-        else if (link.state().contact === "in-reach") held.host.reached();
+        else if (link.state().contact === "in-reach") {
+          held.host.reached();
+          held.browsers?.homeReached();
+        }
         return held;
       });
     return conversations;
@@ -911,7 +914,10 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     // with no change of contact here - so what it has not kept goes again,
     // and it hears this computer's sign-ins whole.
     onCaughtUp: () => {
-      void conversations?.then((held) => held.host.reached());
+      void conversations?.then((held) => {
+        held.host.reached();
+        held.browsers?.homeReached();
+      });
       void signIns?.then((held) => held.host.reached());
     },
     onInvoke: async (channel, args) => {

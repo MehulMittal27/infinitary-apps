@@ -1,5 +1,5 @@
 ---
-source: d48d479419254865
+source: be6917643621d1ff
 title: Le navigateur de l’équipage
 description: Un équipier peut ouvrir des sites web dans son propre navigateur pour sa tâche. Regardez-le, prenez le contrôle quand une page a besoin de vous, et décidez lesquelles de vos connexions les tâches suivantes peuvent utiliser.
 ---
@@ -31,6 +31,9 @@ Quand une page a besoin d’une connexion, d’un code ou d’un paiement, l’�
 
 Le navigateur s’arrête quand l’équipier le ferme, quand vous appuyez sur **Arrêter le navigateur**, quand sa tâche se ferme, après 30 minutes sans usage pendant que personne ne regarde, ou quand Infinitary quitte.
 Un ordinateur fait tourner au plus quatre navigateurs de tâche à la fois.
+Quand aucun n’est libre, l’équipier qui en demande un attend dans la file de cet ordinateur, dans l’ordre d’arrivée.
+Quand l’un se libère, Infinitary réveille le premier équipier de la file et le lui réserve pendant 5 minutes.
+Ce que vous ouvrez vous-même ne fait pas la file : seuls quatre navigateurs déjà ouverts vous arrêtent, et l’équipier dont vous avez pris le navigateur réservé reste en tête.
 
 ## Le regarder travailler {#watch-it-work}
 

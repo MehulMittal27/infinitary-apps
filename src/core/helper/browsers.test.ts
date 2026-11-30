@@ -3,11 +3,12 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import type { TaskBrowserFact } from "@shared/taskBrowser";
+import { workRequests } from "@shared/work";
 import { afterEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { FakePage, flush } from "../../../tests/helpers/taskBrowserStandIn";
 import { keptPagesIn } from "../browser/keptPages";
-import type { PageUnanswered } from "../browser/taskBrowsers";
+import type { BrowserSlot, PageUnanswered } from "../browser/taskBrowsers";
 import { PlacedBrowsers } from "../placed/placedBrowsers";
 import { ComputerBrowsers } from "./browsers";
 
@@ -181,5 +182,92 @@ describe('a work computer\'s kept page and outage, heard at the home (docs/task-
     // A second check ran and reached the home, still under the outage's one name.
     expect(told).toHaveLength(2);
     expect(new Set(told.map((entry) => entry.unanswered.once)).size).toBe(1);
+  });
+});
+
+// The captain's ask that each computer keep its own wait list and wake a waiting task
+// (docs/task-browser.md, "Waiting for a free browser"; `browser-slot-wake.md`).
+describe('a work computer\'s wait list, woken from the home (docs/task-browser.md, "On another computer")', () => {
+  /** A real ComputerBrowsers whose events a real PlacedBrowsers hears, under a home that lists `changes`. */
+  async function computerUnder(folders: string, changes: () => readonly string[] | null) {
+    const woken: { task: string; slot: BrowserSlot }[] = [];
+    const home = new PlacedBrowsers({
+      devices: {
+        ask: async () => undefined,
+        onWorkDevice: () => () => {},
+        version: () => undefined,
+      },
+      deviceOf: () => "work",
+      nameOf: () => "Work computer",
+      note: () => {},
+      onChange: () => {},
+      onReturned: () => {},
+      onSlot: (task, slot) => woken.push({ task, slot }),
+      log: () => {},
+    });
+    const dir = scratchDir("infinitary-work-run-");
+    const computer = await ComputerBrowsers.open({
+      host: { open: async (input) => new FakePage(input) },
+      spawner: {
+        spawn: () => {
+          throw new Error("No command runs on this computer here.");
+        },
+      },
+      binDir: join(dir, "bin"),
+      version: "9.9.9-test",
+      keysDir: join(dir, "task-channel"),
+      evidenceDir: (task) => join(folders, task, "evidence"),
+      taskFolder: (task) => join(folders, task),
+      heldTasks: () => ["t1", "t2", "t3", "t4", "t5"],
+      tell: async () => undefined,
+      ask: async (channel, args) => {
+        if (channel !== "inf:work:browser-event") return;
+        // What crosses the wire is what the published request admits.
+        const [{ task, event }] = workRequests["inf:work:browser-event"].request.parse(args);
+        home.heardEvent("work", task, event);
+      },
+      homeChanges: changes,
+      log: () => {},
+    });
+    opened.push(computer);
+    const open = (task: string) =>
+      computer.browsers.forTask(task).navigate({ url: "http://localhost:5173/" });
+    return { computer, open, woken };
+  }
+
+  it("sends the wake to a home that wakes it, and again after that computer restarts", async () => {
+    const folders = scratchDir("infinitary-work-line-");
+    const listed = () => ["browser-slot-wake"];
+    const first = await computerUnder(folders, listed);
+    for (const task of ["t1", "t2", "t3", "t4"]) await first.open(task);
+    expect((await first.open("t5")).text).toContain("This task is in line and you will be woken");
+    await first.computer.browsers.forTask("t1").close();
+    await flush();
+    expect(first.woken).toEqual([
+      { task: "t5", slot: { held: true, once: expect.stringContaining(":t5:") } },
+    ]);
+    first.computer.closeAll();
+
+    const second = await computerUnder(folders, listed);
+    second.computer.homeReached();
+    second.computer.homeReached();
+    await flush();
+    expect(second.woken).toEqual([
+      { task: "t5", slot: { held: true, once: expect.stringContaining(":t5:") } },
+    ]);
+    expect(second.woken[0]?.slot.once).not.toBe(first.woken[0]?.slot.once);
+  });
+
+  it("promises no wake under a home that does not list it, and sends none", async () => {
+    const older = await computerUnder(scratchDir("infinitary-work-line-"), () => [
+      "page-unanswered",
+    ]);
+    for (const task of ["t1", "t2", "t3", "t4"]) await older.open(task);
+    expect((await older.open("t5")).text).toBe(
+      "Four task browsers are already open on this computer, the most it runs at once. Try again later, or carry on without it.",
+    );
+    await older.computer.browsers.forTask("t1").close();
+    await flush();
+    expect(older.woken).toEqual([]);
   });
 });

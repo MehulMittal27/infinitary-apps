@@ -3,6 +3,7 @@ import type { ConnectionGuardOptions } from "../../src/core/browser/connectionGu
 import type { BrowserNode } from "../../src/core/browser/outline";
 import {
   type BrowserReturned,
+  type BrowserSlot,
   type PageUnanswered,
   TaskBrowsers,
   type TaskBrowsersOptions,
@@ -364,6 +365,8 @@ export function harness(
   const changes: string[] = [];
   const returned: { taskId: string; returned: BrowserReturned }[] = [];
   const unanswered: { taskId: string; unanswered: PageUnanswered }[] = [];
+  /** Each waiting task's wake, as its crewmate would be sent it. */
+  const slots: { taskId: string; slot: BrowserSlot }[] = [];
   const pending: { ms: number; fn: () => void; cancelled: boolean }[] = [];
   const evidence = scratchDir("infinitary-browser-");
   /** Each browser's connection guard, as the stand-in for the real one on loopback. */
@@ -403,6 +406,7 @@ export function harness(
     onChange: (taskId) => changes.push(taskId),
     onReturned: (taskId, wake) => returned.push({ taskId, returned: wake }),
     onUnanswered: (taskId, wake) => unanswered.push({ taskId, unanswered: wake }),
+    onSlot: (taskId, slot) => slots.push({ taskId, slot }),
     // A unit test never reaches a real port: unknown changes nothing.
     probe: options.probe ?? (async () => "unknown"),
     ...(options.keptPages ? { kept: options.keptPages } : {}),
@@ -448,7 +452,19 @@ export function harness(
       else pending.push(entry);
     }
   };
-  return { browsers, pages, notes, changes, evidence, fire, returned, unanswered, guards, kept };
+  return {
+    browsers,
+    pages,
+    notes,
+    changes,
+    evidence,
+    fire,
+    returned,
+    unanswered,
+    slots,
+    guards,
+    kept,
+  };
 }
 
 /**

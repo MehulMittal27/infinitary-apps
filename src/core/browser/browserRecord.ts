@@ -21,6 +21,7 @@ import type { OutlineOptions, RefBook } from "./outline";
 import type { PageNotices } from "./pageNotices";
 import type { ProjectServer } from "./projectServer";
 import type { SavedSignInGrants } from "./savedSignInGrants";
+import type { SlotLine } from "./slotLine";
 import type { BrowserReturned, TaskBrowsersOptions } from "./taskBrowsers";
 
 /**
@@ -166,6 +167,8 @@ export type BrowsersCore = {
   readonly stopped: Map<string, string>;
   /** Task browsers this Mac runs at once. */
   readonly max: number;
+  /** The tasks in line for a browser here, and the slots held for them. */
+  readonly slots: Pick<SlotLine, "refusal" | "join">;
   readonly timer: (ms: number, fn: () => void) => () => void;
   /** The last ref book a task's browsers numbered in this run, or 0. */
   lastBook(taskId: string): number;

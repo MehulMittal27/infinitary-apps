@@ -1064,6 +1064,12 @@ export const workRequests = {
             })
             .optional(),
         }),
+        // A task in line for a browser there is woken (`browser-slot-wake.md`).
+        z.object({
+          kind: z.literal("slot"),
+          held: z.boolean(),
+          once: z.string().min(1).max(512),
+        }),
         z.object({
           kind: z.literal("sign-in"),
           site: z.string().min(1),

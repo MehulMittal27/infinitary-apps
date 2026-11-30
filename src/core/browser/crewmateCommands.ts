@@ -3,6 +3,7 @@ import { HERE } from "@shared/deviceNames";
 import { FRESH_LOOK_WORDS } from "@shared/taskBrowser";
 import { FORM_RESEND, type HostLoadOutcome } from "../host";
 import { KEY_HIDDEN } from "../keyFormats";
+import { noSlotWords } from "../prompts/browserSlot";
 import {
   addressOf,
   type Browser,
@@ -471,10 +472,11 @@ export class CrewmateCommands {
     const site = browser ? siteOf(addressOf(browser, browser.current)) : undefined;
     let fresh = "";
     if (!browser) {
-      if (this.core.browsers.size >= this.core.max) {
-        return refused(
-          `${NUMBER_WORDS[this.core.max] ?? this.core.max} task browsers are already open on ${HERE.this}, the most it runs at once. This task's opens once one of them closes: try again later, or carry on without it.`,
-        );
+      const blocked = this.core.slots.refusal(taskId);
+      if (blocked) {
+        const inLine = this.core.slots.join(taskId);
+        const count = NUMBER_WORDS[this.core.max] ?? String(this.core.max);
+        return refused(noSlotWords({ count, computer: HERE.this, why: blocked, inLine }));
       }
       const why = this.core.stopped.get(taskId);
       browser = await this.core.start(

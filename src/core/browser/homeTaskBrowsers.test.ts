@@ -64,6 +64,19 @@ describe("a closed task's browser", () => {
     expect(browsers.isOpen("t2")).toBe(false);
   });
 
+  // The captain's ask that a closed task leave the wait list (docs/task-browser.md, "Waiting for a free browser").
+  it("takes a task that never had a browser out of the wait list", async () => {
+    const { browsers, status, close, slots } = await wired();
+    for (const id of ["t1", "t2", "t3", "t4", "t5", "t6"]) {
+      status.set(id, "active");
+      await browsers.forTask(id).navigate({ url: "http://localhost:5173/" });
+    }
+    close("t5", "done");
+    expect(browsers.isWaiting("t5")).toBe(false);
+    browsers.stopByCaptain("t1");
+    expect(slots.map((wake) => wake.taskId)).toEqual(["t6"]);
+  });
+
   it("still open at the close stops and cannot be opened again", async () => {
     const { browsers, status, close } = await wired();
     status.set("t3", "active");
