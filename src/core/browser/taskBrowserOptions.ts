@@ -18,7 +18,7 @@ import type { AnswerProbe } from "./pageAnswers";
 import type { PageStarts } from "./pageStarts";
 import type { ProjectServer } from "./projectServer";
 import type { SignInStore } from "./savedSignInGrants";
-import type { BrowserSlot } from "./slotLine";
+import type { SlotLineOptions } from "./slotLine";
 
 /**
  * One task's browser, as its crewmate's command reaches it
@@ -60,7 +60,7 @@ export type TaskBrowsersOptions = {
    * crewmate's wake, named by `once` so the inbox queues it once. With none,
    * a refused open joins no line.
    */
-  onSlot?: (taskId: string, slot: BrowserSlot) => void;
+  onSlot?: SlotLineOptions["wake"];
   /**
    * What that wake said no longer stands - the hold ran out or gave way, or
    * the task left the line - so it must not be delivered as an offer.

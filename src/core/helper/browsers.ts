@@ -90,6 +90,7 @@ export type ComputerBrowsersOptions = {
     args: unknown,
     signal?: AbortSignal,
     sends?: () => boolean,
+    onSend?: (accepted: boolean) => void,
   ) => Promise<unknown>;
   /** How a guard resolves a name; the system's resolver when absent. */
   lookup?: GuardLookup;
@@ -164,10 +165,14 @@ export class ComputerBrowsers {
       },
       // A waiting task's wake, only to a home that wakes it: with an older
       // one, a refused open joins no line (`browser-slot-wake.md`).
-      onSlot: (task, slot) => {
+      onSlot: (task, slot, sent) => {
         const asked = new AbortController();
         this.slotAsks.set(slot.once, asked);
-        this.event(task, { kind: "slot", ...slot }, asked.signal);
+        this.event(task, { kind: "slot", ...slot }, asked.signal, (accepted) => {
+          if (!accepted) this.slotAsks.delete(slot.once);
+          sent(accepted);
+        });
+        return false;
       },
       onSlotEnded: (task, once) => {
         this.slotAsks.get(once)?.abort();
@@ -484,7 +489,12 @@ export class ComputerBrowsers {
   }
 
   /** Something the home does once for a task's browser, asked until it answers. */
-  private event(task: string | undefined, event: BrowserOrderEvent, signal?: AbortSignal): void {
+  private event(
+    task: string | undefined,
+    event: BrowserOrderEvent,
+    signal?: AbortSignal,
+    onSend?: (accepted: boolean) => void,
+  ): void {
     if (!task) return;
     const needs = EVENT_CHANGES[event.kind];
     void this.options
@@ -494,6 +504,7 @@ export class ComputerBrowsers {
         signal,
         // Read again as each connection sends it: the home that welcomes it next may be older.
         needs ? () => listsChange(this.options.homeChanges?.() ?? null, needs) : undefined,
+        onSend,
       )
       .catch((error: unknown) => {
         if (signal?.aborted) return;

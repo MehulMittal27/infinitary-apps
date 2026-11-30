@@ -52,7 +52,8 @@ The rendered input keeps the offer's once-name in an `inf-browser-slot` marker u
 It asks its own wait list for that exact offer, which reads its own clock too (`SlotLine.holds`), keeps the marker so distinct offers have distinct input-read identities, and says in place of an ended offer that an earlier message no longer stands (`currentSlotWords`).
 For a task on this computer the home asks as it prompts or steers; on a computer that runs work, `SessionHost` asks as it hands over what the home sent, and reports that input back under the home's words.
 No clock reading crosses between computers.
-A hold's 5 minutes start with its wake: while a computer that runs work cannot send it, because it has no connection to its home, the slot and the task's turn are kept with no clock running and no wake made, and both go once the home answers.
+A hold's 5 minutes start when the link accepts the wake's write, not when it queues the request: while a computer that runs work has no connection or its welcomed socket is already closing, the slot and the task's turn stay kept with no clock running.
+The pending request keeps its name through reconnect; only a request confirmed to have ended without any accepted write can be replaced by a new named wake.
 When the home that answers takes no wakes, such a reservation keeps no other task out.
 A wake that was sent is never made again under another name because its delivery is unknown; the link asks the home again under the same one.
 On reconnect, the line reserves all available turns before sending owed wakes together in kept-place order, so a newly available turn never wakes ahead of an older offline reservation.

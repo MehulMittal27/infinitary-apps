@@ -29,9 +29,9 @@ type Place = {
   release?: (() => void) | undefined;
   /** When the hold ends (epoch ms); unset while its wake, and so its clock, waits to be sent. */
   deadline?: number | undefined;
-  /** The name of the last wake sent for this place, while what it says still stands. */
+  /** The current wake's name, queued or sent; retries keep this identity. */
   offer?: string | undefined;
-  /** Its wake after a restart reached no home, so it is still owed one. */
+  /** Reconnect owes a wake after restart or a permanently unsent ask the link removed. */
   untold?: boolean;
 };
 
@@ -44,8 +44,10 @@ export type SlotLineOptions = {
   now: () => number;
   /** Where places are kept across a restart; with none, a restart forgets them. */
   kept?: Pick<KeptPages, "waiting" | "setWaiting"> | undefined;
-  /** Wakes a waiting task's crewmate; with none, no task joins. */
-  wake?: ((taskId: string, slot: BrowserSlot) => void) | undefined;
+  /** Return false for a deferred send, then report its first-write disposition through `sent`. */
+  wake?:
+    | ((taskId: string, slot: BrowserSlot, sent: (accepted: boolean) => void) => unknown)
+    | undefined;
   /** What a wake said no longer stands, so it must not be delivered as an offer. */
   ended?: ((taskId: string, once: string) => void) | undefined;
   /** Whether wakes reach the tasks at all, now or once reached; yes when absent. */
@@ -203,19 +205,12 @@ export class SlotLine {
     for (const [taskId, place] of this.inOrder()) {
       if (this.places.get(taskId) !== place) continue;
       if (place.release) {
-        if (place.deadline === undefined) this.offer(taskId, place);
+        if (place.deadline === undefined && place.offer === undefined)
+          this.send(taskId, place, true);
       } else if (place.untold) {
         this.send(taskId, place, false);
       }
     }
-  }
-
-  /** Starts a hold's clock and sends the wake that offers it. */
-  private offer(taskId: string, place: Place): void {
-    this.release(place);
-    place.deadline = this.options.now() + SLOT_HOLD_MS;
-    place.release = this.options.timer(SLOT_HOLD_MS, () => this.leave(taskId));
-    this.send(taskId, place, true);
   }
 
   private release(place: Place): void {
@@ -262,7 +257,19 @@ export class SlotLine {
     const once = `browser-slot:${this.options.session}:${taskId}:${this.sent}`;
     place.offer = once;
     place.untold = false;
-    this.options.wake?.(taskId, { held, once });
+    const sent = (accepted: boolean): void => {
+      if (this.closed || this.places.get(taskId) !== place || place.offer !== once) return;
+      // Once a write may have reached the home, retries never replace its name or restart its clock.
+      if (place.deadline !== undefined) return;
+      if (!accepted) {
+        place.offer = undefined;
+        place.untold = true;
+      } else if (held && place.release) {
+        place.deadline = this.options.now() + SLOT_HOLD_MS;
+        place.release = this.options.timer(SLOT_HOLD_MS, () => this.leave(taskId));
+      }
+    };
+    if (this.options.wake?.(taskId, { held, once }, sent) !== false) sent(true);
   }
 
   private kept(taskId: string): number | undefined {

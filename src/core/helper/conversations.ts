@@ -190,6 +190,7 @@ export async function startConversations(options: {
     args: unknown,
     signal?: AbortSignal,
     sends?: () => boolean,
+    onSend?: (accepted: boolean) => void,
   ) => Promise<unknown>;
   /** Asks the home once, while it is in reach, and never again; a task browser's fact and pictures ride it. */
   tell?: (channel: WorkInvokeChannel, args: unknown) => Promise<unknown>;

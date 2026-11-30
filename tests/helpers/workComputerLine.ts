@@ -82,11 +82,22 @@ export async function computerUnder(
     homeConnected: () => !away.down,
     tell: async () => undefined,
     // As HomeLink.ask does: held while the home is away, checked again at the send, withdrawable.
-    ask: async (channel, args, signal, sends) => {
+    ask: async (channel, args, signal, sends, onSend) => {
       if (channel !== "inf:work:browser-event") return;
+      let written = false;
+      const write = () => {
+        if (written) return;
+        written = true;
+        onSend?.(true);
+      };
+      // Waiting for the home's answer does not keep an accepted write on this computer.
+      if (!away.down && sends?.() !== false) write();
       if (away.held || away.down) await new Promise<void>((resolve) => away.waiting.push(resolve));
-      if (signal?.aborted) throw new Error("withdrawn");
-      if (sends?.() === false) throw new Error("not taken");
+      if (signal?.aborted || sends?.() === false) {
+        if (!written) onSend?.(false);
+        throw new Error(signal?.aborted ? "withdrawn" : "not taken");
+      }
+      write();
       // What crosses the wire is what the published request admits.
       const [{ task, event }] = workRequests["inf:work:browser-event"].request.parse(args);
       sent.push(event.kind);
