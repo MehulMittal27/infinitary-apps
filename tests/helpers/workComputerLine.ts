@@ -41,6 +41,7 @@ export async function computerUnder(
   const reads = { heldTasks: 0 };
   /** Each event sent, as the home read it off the wire. */
   const sent: string[] = [];
+  const written: { task: string; event: Parameters<PlacedBrowsers["heardEvent"]>[2] }[] = [];
   const home = new PlacedBrowsers({
     devices: {
       ask: async () => undefined,
@@ -84,22 +85,34 @@ export async function computerUnder(
     // As HomeLink.ask does: held while the home is away, checked again at the send, withdrawable.
     ask: async (channel, args, signal, sends, onSend) => {
       if (channel !== "inf:work:browser-event") return;
-      let written = false;
+      const [{ task, event }] = workRequests["inf:work:browser-event"].request.parse(args);
+      let accepted = false;
       const write = () => {
-        if (written) return;
-        written = true;
+        if (accepted) return;
+        accepted = true;
+        written.push({ task, event });
         onSend?.(true);
       };
       // Waiting for the home's answer does not keep an accepted write on this computer.
-      if (!away.down && sends?.() !== false) write();
-      if (away.held || away.down) await new Promise<void>((resolve) => away.waiting.push(resolve));
+      const disposition = sends?.();
+      if (!away.down && disposition !== false && disposition !== "wait") write();
+      while (!signal?.aborted && (away.held || away.down || sends?.() === "wait")) {
+        await new Promise<void>((resolve) => {
+          const finish = () => {
+            const index = away.waiting.indexOf(finish);
+            if (index !== -1) away.waiting.splice(index, 1);
+            signal?.removeEventListener("abort", finish);
+            resolve();
+          };
+          away.waiting.push(finish);
+          signal?.addEventListener("abort", finish, { once: true });
+        });
+      }
       if (signal?.aborted || sends?.() === false) {
-        if (!written) onSend?.(false);
+        if (!accepted) onSend?.(false);
         throw new Error(signal?.aborted ? "withdrawn" : "not taken");
       }
       write();
-      // What crosses the wire is what the published request admits.
-      const [{ task, event }] = workRequests["inf:work:browser-event"].request.parse(args);
       sent.push(event.kind);
       home.heardEvent("work", task, event);
     },
@@ -114,5 +127,5 @@ export async function computerUnder(
     away.down = false;
     for (const waiting of away.waiting.splice(0)) waiting();
   };
-  return { computer, open, woken, ended, away, reach, sent, reads };
+  return { computer, open, woken, ended, away, reach, sent, written, reads };
 }

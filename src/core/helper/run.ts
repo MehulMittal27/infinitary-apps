@@ -237,7 +237,7 @@ export type StartHelperOptions = {
       channel: WorkInvokeChannel,
       args: unknown,
       signal?: AbortSignal,
-      sends?: () => boolean,
+      sends?: () => boolean | "wait",
       onSend?: (accepted: boolean) => void,
     ) => Promise<unknown>;
     tell: (channel: WorkInvokeChannel, args: unknown) => Promise<unknown>;

@@ -275,6 +275,70 @@ describe('a work computer\'s wait list, woken from the home (docs/task-browser.m
     expect(h.sent.filter((kind) => kind.startsWith("slot"))).toEqual([]);
   });
 
+  it("keeps an accepted but unread first wake ahead of a slot freed under an older welcome", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      let listed = ["browser-slot-wake"];
+      const h = await computerUnder(scratchDir("infinitary-work-line-"), () => listed);
+      h.computer.homeReached();
+      for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
+      await h.open("t5");
+      await h.open("t6");
+      h.away.held = true;
+      await h.computer.browsers.forTask("t1").close();
+      const first = h.written.find(({ task, event }) => task === "t5" && event.kind === "slot");
+      if (first?.event.kind !== "slot") throw new Error("No first wake was written.");
+      await vi.advanceTimersByTimeAsync(SLOT_HOLD_MS / 5);
+      listed = [];
+      h.reach();
+      await vi.advanceTimersByTimeAsync(0);
+      await h.computer.browsers.forTask("t2").close();
+      h.computer.homeReached();
+      expect(h.woken).toEqual([]);
+      await vi.advanceTimersByTimeAsync(SLOT_HOLD_MS / 5);
+      listed = ["browser-slot-wake"];
+      h.reach();
+      await vi.advanceTimersByTimeAsync(0);
+      h.computer.homeReached();
+      await vi.advanceTimersByTimeAsync(0);
+      const held = h.woken.filter(({ slot }) => slot.held);
+      expect(held.map(({ task }) => task)).toEqual(["t5", "t6"]);
+      expect(held[0]?.slot.once).toBe(first.event.once);
+      expect(
+        h.written.filter(({ task, event }) => task === "t5" && event.kind === "slot"),
+      ).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync((SLOT_HOLD_MS * 3) / 5);
+      expect(h.ended.filter(({ task }) => task === "t5")).toEqual([
+        { task: "t5", once: first.event.once },
+      ]);
+      expect(h.ended.some(({ once }) => once === held[1]?.slot.once)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a pending slot-ended notice through an older welcome", async () => {
+    let listed = ["browser-slot-wake"];
+    const h = await computerUnder(scratchDir("infinitary-work-line-"), () => listed);
+    for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
+    await h.open("t5");
+    h.away.held = true;
+    await h.computer.browsers.forTask("t1").close();
+    const first = h.written.find(({ task, event }) => task === "t5" && event.kind === "slot");
+    if (first?.event.kind !== "slot") throw new Error("No first wake was written.");
+    h.computer.browsers.closeTask("t5");
+    listed = [];
+    h.reach();
+    await flush();
+    expect(h.woken).toEqual([]);
+    expect(h.ended).toEqual([]);
+    listed = ["browser-slot-wake"];
+    h.reach();
+    await flush();
+    expect(h.woken).toEqual([]);
+    expect(h.ended).toEqual([{ task: "t5", once: first.event.once }]);
+  });
+
   it("promises no wake under a home that does not list it, and sends none", async () => {
     const older = await computerUnder(scratchDir("infinitary-work-line-"), () => [
       "page-unanswered",

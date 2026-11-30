@@ -54,6 +54,7 @@ For a task on this computer the home asks as it prompts or steers; on a computer
 No clock reading crosses between computers.
 A hold's 5 minutes start when the link accepts the wake's write, not when it queues the request: while a computer that runs work has no connection or its welcomed socket is already closing, the slot and the task's turn stay kept with no clock running.
 The pending request keeps its name through reconnect; only a request confirmed to have ended without any accepted write can be replaced by a new named wake.
+An incompatible welcome defers the same unanswered slot request and any pending slot-ended notice without sending either there; a compatible reconnect retries them, preserving the once-name and any deadline already running.
 When the home that answers takes no wakes, such a reservation keeps no other task out.
 A wake that was sent is never made again under another name because its delivery is unknown; the link asks the home again under the same one.
 On reconnect, the line reserves all available turns before sending owed wakes together in kept-place order, so a newly available turn never wakes ahead of an older offline reservation.

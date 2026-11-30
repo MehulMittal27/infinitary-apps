@@ -89,7 +89,7 @@ export type ComputerBrowsersOptions = {
     channel: WorkInvokeChannel,
     args: unknown,
     signal?: AbortSignal,
-    sends?: () => boolean,
+    sends?: () => boolean | "wait",
     onSend?: (accepted: boolean) => void,
   ) => Promise<unknown>;
   /** How a guard resolves a name; the system's resolver when absent. */
@@ -503,7 +503,12 @@ export class ComputerBrowsers {
         [{ task, callId: randomUUID(), event }],
         signal,
         // Read again as each connection sends it: the home that welcomes it next may be older.
-        needs ? () => listsChange(this.options.homeChanges?.() ?? null, needs) : undefined,
+        needs
+          ? () => {
+              if (listsChange(this.options.homeChanges?.() ?? null, needs)) return true;
+              return event.kind === "slot" || event.kind === "slot-ended" ? "wait" : false;
+            }
+          : undefined,
         onSend,
       )
       .catch((error: unknown) => {

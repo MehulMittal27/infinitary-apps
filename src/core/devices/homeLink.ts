@@ -304,8 +304,8 @@ type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => vo
 type Asked = Pending & {
   readonly channel: string;
   readonly args: unknown;
-  /** Whether the home it would go to now takes it; any home when absent. */
-  readonly sends?: (() => boolean) | undefined;
+  /** False ends the ask; "wait" preserves its identity for a compatible welcome. */
+  readonly sends?: (() => boolean | "wait") | undefined;
   readonly onSend?: ((accepted: boolean) => void) | undefined;
   /** The socket it was last sent on, and the request id it went under there. */
   sentOn: WebSocket | null;
@@ -459,7 +459,7 @@ export class HomeLink {
     channel: string,
     args: unknown,
     signal?: AbortSignal,
-    sends?: () => boolean,
+    sends?: () => boolean | "wait",
     onSend?: (accepted: boolean) => void,
   ): Promise<unknown> {
     if (this.stopped || signal?.aborted) {
@@ -1002,7 +1002,9 @@ export class HomeLink {
   }
 
   private sendAsked(socket: WebSocket, asked: Asked): void {
-    if (asked.sends?.() === false) {
+    const disposition = asked.sends?.();
+    if (disposition === "wait") return;
+    if (disposition === false) {
       this.asked.delete(asked);
       asked.reject(new Error("The home that answered does not take this request."));
       return;
