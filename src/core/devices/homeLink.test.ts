@@ -986,35 +986,6 @@ describe("a computer that runs work, on its side of the connection", () => {
     expect(link.waiting()).toBe(0);
   });
 
-  // `browser-slot-wake.md`: a home that comes back older must not be sent an event it cannot read.
-  it("checks again before each send, and ends a request the home that answered does not take", async () => {
-    const at = await home();
-    const { link, states, until } = follow(await at.joinWork());
-    link.start();
-    await until(() => states.at(-1)?.contact === "in-reach");
-    let takes = true;
-    const asked = link.ask(
-      "inf:work:progress",
-      [{ task: "t1", callId: "call-1", text: "Across a quit." }],
-      undefined,
-      () => takes,
-    );
-    const outcome = Promise.allSettled([asked]);
-    await until(() => at.asked.length === 1);
-    await at.quit();
-    await until(() => states.at(-1)?.contact !== "in-reach");
-    takes = false;
-    await at.listen();
-    expect(await outcome).toMatchObject([
-      {
-        status: "rejected",
-        reason: { message: "The home that answered does not take this request." },
-      },
-    ]);
-    expect(at.asked).toHaveLength(1);
-    expect(link.waiting()).toBe(0);
-  });
-
   it("answers what the home asks it on the connection it was asked on, refusals included", async () => {
     const at = await home();
     const grant = await at.joinWork();

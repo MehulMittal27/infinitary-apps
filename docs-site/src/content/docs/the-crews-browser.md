@@ -30,9 +30,7 @@ When a page needs a sign-in, a code or a payment, the crewmate asks you ([below]
 
 The browser stops when the crewmate closes it, when you press **Stop browser**, when its task closes, after 30 minutes unused while nobody watches, or when Infinitary quits.
 A computer runs at most four task browsers at once.
-When none is free, a crewmate that asks for one waits in that computer's line, first come, first served.
-When one frees, Infinitary wakes the crewmate first in line and holds it for that crewmate for 5 minutes.
-Your own opens skip the line: only four browsers already open or opening stop you, and a crewmate whose held browser you took stays first.
+When none is free, a refused crewmate open joins this computer’s first-come wait list. When a browser stops, Infinitary wakes the first task once. No slot is reserved: another task or your own open may take it first.
 
 ## Watch it work
 

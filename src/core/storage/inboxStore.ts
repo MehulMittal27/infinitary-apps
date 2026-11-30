@@ -596,36 +596,6 @@ export class InboxStore {
   }
 
   /**
-   * Ends browser wakes on a task's lane (docs/task-browser.md, "Waiting for a
-   * free browser"): the one offering `offer`, or with none, every one. A row
-   * no turn ever took is deleted, and so is a waiting one a newer wake
-   * replaces. A row a turn took stays, since its retry is what carries that
-   * turn on, and from here says only that the offer ended.
-   */
-  endBrowserWakes(recipient: string, which: { offer?: string; replaced?: boolean }): void {
-    const rows = this.db
-      // i18n-exempt: SQL, never shown to a person
-      .prepare("SELECT * FROM inbox WHERE recipient = ? AND payload LIKE '%\"browser-slot\"%'")
-      .all(recipient) as Row[];
-    for (const row of rows.map(fromRow)) {
-      const { facts } = row;
-      if (facts?.kind !== "browser-slot" || facts.ended) continue;
-      if (which.offer !== undefined && facts.offer !== which.offer) continue;
-      this.changed();
-      if (row.deliveredAt === null && (which.replaced || row.lastAttemptAt === null)) {
-        // i18n-exempt: SQL, never shown to a person
-        this.db.prepare("DELETE FROM inbox WHERE id = ?").run(row.id);
-        continue;
-      }
-      const ended = { kind: facts.kind, held: false, offer: facts.offer, ended: true as const };
-      this.db
-        // i18n-exempt: SQL, never shown to a person
-        .prepare("UPDATE inbox SET payload = ? WHERE id = ?")
-        .run(encodeWake({ facts: ended }), row.id);
-    }
-  }
-
-  /**
    * A delivery attempt begins: in-flight, attempts+1, and the grace clock
    * resets - a row a dead process left in flight is due again one grace
    * after this attempt began.

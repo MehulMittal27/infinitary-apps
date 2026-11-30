@@ -90,7 +90,6 @@ export type ComputerBrowsersOptions = {
     args: unknown,
     signal?: AbortSignal,
     sends?: () => boolean | "wait",
-    onSend?: (accepted: boolean) => void,
   ) => Promise<unknown>;
   /** How a guard resolves a name; the system's resolver when absent. */
   lookup?: GuardLookup;
@@ -98,8 +97,6 @@ export type ComputerBrowsersOptions = {
   signInsDir?: string;
   /** The contract changes the home listed, read when a browser has news only a newer home hears. */
   homeChanges?: () => readonly string[] | null;
-  /** Whether a request asked now leaves this computer at once; yes when absent. */
-  homeConnected?: () => boolean;
   log: (line: string) => void;
 };
 
@@ -114,7 +111,6 @@ const BROWSER_SLOT_WAKE = contractChange("browser-slot-wake");
 const EVENT_CHANGES: Partial<Record<BrowserOrderEvent["kind"], ContractChangeName>> = {
   unanswered: PAGE_UNANSWERED,
   slot: BROWSER_SLOT_WAKE,
-  "slot-ended": BROWSER_SLOT_WAKE,
 };
 
 export class ComputerBrowsers {
@@ -129,8 +125,6 @@ export class ComputerBrowsers {
   private closed = false;
   /** Whether the line the last run kept here has been read back. */
   private restored = false;
-  /** Each wake still on its way to the home, by its name, to withdraw it from. */
-  private readonly slotAsks = new Map<string, AbortController>();
   readonly browsers: TaskBrowsers;
 
   private constructor(
@@ -166,22 +160,10 @@ export class ComputerBrowsers {
       // A waiting task's wake, only to a home that wakes it: with an older
       // one, a refused open joins no line (`browser-slot-wake.md`).
       onSlot: (task, slot, sent) => {
-        const asked = new AbortController();
-        this.slotAsks.set(slot.once, asked);
-        this.event(task, { kind: "slot", ...slot }, asked.signal, (accepted) => {
-          if (!accepted) this.slotAsks.delete(slot.once);
-          sent(accepted);
-        });
+        this.event(task, { kind: "slot", ...slot }, sent);
         return false;
       },
-      onSlotEnded: (task, once) => {
-        this.slotAsks.get(once)?.abort();
-        this.slotAsks.delete(once);
-        // The home may have heard the wake already, so it hears its end too.
-        this.event(task, { kind: "slot-ended", once });
-      },
       slotWakes: () => listsChange(options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE),
-      slotReachable: () => options.homeConnected?.() !== false,
       // A stopped page is kept in its task's folder here, beside its stops.
       // A page's saved start beside it, run here when nothing answers there.
       ...(options.taskFolder
@@ -492,8 +474,7 @@ export class ComputerBrowsers {
   private event(
     task: string | undefined,
     event: BrowserOrderEvent,
-    signal?: AbortSignal,
-    onSend?: (accepted: boolean) => void,
+    done?: (delivered: boolean) => void,
   ): void {
     if (!task) return;
     const needs = EVENT_CHANGES[event.kind];
@@ -501,21 +482,18 @@ export class ComputerBrowsers {
       .ask(
         "inf:work:browser-event",
         [{ task, callId: randomUUID(), event }],
-        signal,
+        undefined,
         // Read again as each connection sends it: the home that welcomes it next may be older.
         needs
           ? () => {
-              // Replays precede welcome reconciliation, so a late timer cannot authorize an expired hold.
-              if (event.kind === "slot" && event.held && !this.browsers.holdsSlot(task, event.once))
-                return false;
               if (listsChange(this.options.homeChanges?.() ?? null, needs)) return true;
-              return event.kind === "slot" || event.kind === "slot-ended" ? "wait" : false;
+              return event.kind === "slot" ? "wait" : false;
             }
           : undefined,
-        onSend,
       )
+      .then(() => done?.(true))
       .catch((error: unknown) => {
-        if (signal?.aborted) return;
+        done?.(false);
         this.options.log(`a browser's ${event.kind} did not reach the home: ${messageOf(error)}`);
       });
   }
@@ -524,8 +502,7 @@ export class ComputerBrowsers {
 type BrowserOrderEvent =
   | { kind: "note"; text: string }
   | { kind: "returned"; site: string; after?: string; saved?: true; once: string }
-  | { kind: "slot"; held: boolean; once: string }
-  | { kind: "slot-ended"; once: string }
+  | { kind: "slot"; once: string }
   | {
       kind: "unanswered";
       site: string;

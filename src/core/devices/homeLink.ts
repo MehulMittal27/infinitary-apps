@@ -306,7 +306,6 @@ type Asked = Pending & {
   readonly args: unknown;
   /** False ends the ask; "wait" preserves its identity for a compatible welcome. */
   readonly sends?: (() => boolean | "wait") | undefined;
-  readonly onSend?: ((accepted: boolean) => void) | undefined;
   /** The socket it was last sent on, and the request id it went under there. */
   sentOn: WebSocket | null;
   wireId: number;
@@ -414,9 +413,7 @@ export class HomeLink {
    * once leaves the contact in reach, and still ends that number.
    */
   connection(): HomeLinkConnection | null {
-    return this.open && this.open.readyState === this.open.OPEN
-      ? { welcome: this.welcomes, run: localDoorRunOf(this.open) }
-      : null;
+    return this.open ? { welcome: this.welcomes, run: localDoorRunOf(this.open) } : null;
   }
 
   /** Starts dialing; it keeps dialing until it is closed or the home removes the device. */
@@ -453,27 +450,18 @@ export class HomeLink {
    * a repeat by. An optional signal withdraws it, including from future retries.
    * `sends` is read before each send, with the welcome that opened the
    * connection heard: false ends it unsent, for a request only some homes take.
-   * `onSend` reports the first accepted write, or false if the request ends without one.
    */
   ask(
     channel: string,
     args: unknown,
     signal?: AbortSignal,
     sends?: () => boolean | "wait",
-    onSend?: (accepted: boolean) => void,
   ): Promise<unknown> {
-    if (this.stopped || signal?.aborted) {
-      onSend?.(false);
-      return Promise.reject(
-        this.stopped
-          ? new HomeLinkStoppedError(false)
-          : new WorkRequestAbortedError(false, signal?.reason),
-      );
-    }
+    if (this.stopped) return Promise.reject(new HomeLinkStoppedError(false));
+    if (signal?.aborted) return Promise.reject(new WorkRequestAbortedError(false, signal.reason));
     return new Promise((resolve, reject) => {
       const finish = (action: () => void) => {
         signal?.removeEventListener("abort", abort);
-        if (!asked.everSent) onSend?.(false);
         action();
       };
       const abort = () => {
@@ -484,7 +472,6 @@ export class HomeLink {
         channel,
         args,
         sends,
-        onSend,
         sentOn: null,
         wireId: 0,
         everSent: false,
@@ -1009,9 +996,9 @@ export class HomeLink {
       asked.reject(new Error("The home that answered does not take this request."));
       return;
     }
-    if (socket.readyState !== socket.OPEN) return;
     asked.wireId = this.nextId++;
     asked.sentOn = socket;
+    asked.everSent = true;
     try {
       socket.send(
         JSON.stringify({
@@ -1024,11 +1011,6 @@ export class HomeLink {
     } catch {
       // Not sent: it goes again on the next connection.
       asked.sentOn = null;
-      return;
-    }
-    if (!asked.everSent) {
-      asked.everSent = true;
-      asked.onSend?.(true);
     }
   }
 

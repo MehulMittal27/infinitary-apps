@@ -263,52 +263,26 @@ export class CardBrowserClicks {
   }
 
   /**
-   * A task in line for a browser has its turn, or keeps its place after a
+   * A browser became available for a task waiting here, including after a
    * restart (docs/task-browser.md, "Waiting for a free browser"): its
    * crewmate's steer, once by the wake's own name, through the task's
    * durable lane.
    */
-  browserSlot(taskId: string, slot: BrowserSlot): void {
+  browserSlot(taskId: string, slot: BrowserSlot): boolean {
     const tasks = this.core.options.tasks;
     const record = tasks.get(taskId);
-    if (!record || record.status === "done" || record.status === "dropped") return;
-    if (this.core.options.inbox.woken(taskId, slot.once)) return;
-    // The newest wake alone says where the task stands, after a restart too.
-    this.endSlotWakes(taskId, { replaced: true });
+    if (!record || record.status === "done" || record.status === "dropped") return true;
+    if (this.core.options.inbox.woken(taskId, slot.once)) return true;
     tasks.turns.endIdle(taskId);
     const wake: TypedWake = {
-      facts: { kind: "browser-slot", held: slot.held, offer: slot.once },
+      facts: { kind: "browser-slot" },
       once: slot.once,
     };
     void this.core.steer.steerInternal(taskId, wake, SUPERVISOR_STEER).catch((caught: unknown) => {
-      // No conversation to resume: the hold runs out and the next task in line has the slot.
       console.warn("[crew] browser-slot steer not delivered:", caught);
     });
-  }
-
-  /** A wake's words no longer stand: it is never delivered as an offer again. */
-  browserSlotEnded(taskId: string, once: string): void {
-    // Named too, so that wake heard after its end, from another computer, is not sent.
-    this.core.options.inbox.recordOnce(taskId, once);
-    this.endSlotWakes(taskId, { offer: once });
-  }
-
-  /**
-   * The app started, and every browser on this computer went with the last run:
-   * no wake it left on these tasks' lanes stands, so none goes out before the
-   * line sends its own.
-   */
-  retireBrowserWakes(taskIds: readonly string[]): void {
-    for (const taskId of taskIds) this.endSlotWakes(taskId, {});
-  }
-
-  private endSlotWakes(taskId: string, which: { offer?: string; replaced?: boolean }): void {
-    const { inbox } = this.core.options;
-    inbox.endBrowserWakes(taskId, which);
-    const runtime = this.core.tasks.get(taskId);
-    if (runtime) {
-      runtime.queuedSteers = runtime.queuedSteers.filter((steer) => inbox.get(steer.inboxId));
-    }
+    // The durable mark is written before steerInternal starts any asynchronous delivery.
+    return this.core.options.inbox.woken(taskId, slot.once);
   }
 
   /**

@@ -1,6 +1,5 @@
 import { HERE } from "@shared/deviceNames";
 import type { InvokeRequest, InvokeResponse } from "@shared/ipc";
-import type { SessionInput } from "@shared/sessionInput";
 import type {
   ComputerSignIns,
   OfferedSignIn,
@@ -98,10 +97,8 @@ export type PlacedBrowsersOptions = {
   onReturned: (taskId: string, returned: BrowserReturned) => void;
   /** Nothing answers at a task's page there: its crewmate's one wake for that outage. */
   onUnanswered?: (taskId: string, unanswered: PageUnanswered) => void;
-  /** A task there has its turn for a browser, or keeps its place: its crewmate's wake. */
-  onSlot?: (taskId: string, slot: BrowserSlot) => void;
-  /** That wake's words no longer stand there. */
-  onSlotEnded?: (taskId: string, once: string) => void;
+  /** False means the home did not durably queue the notification, so its sender keeps the place. */
+  onSlot?: (taskId: string, slot: BrowserSlot) => boolean | undefined;
   now?: () => number;
   log?: (line: string) => void;
 };
@@ -178,10 +175,9 @@ export class PlacedBrowsers implements PlacedBrowserSink {
         });
         return;
       case "slot":
-        this.options.onSlot?.(task, { held: event.held, once: event.once });
-        return;
-      case "slot-ended":
-        this.options.onSlotEnded?.(task, event.once);
+        if (this.options.onSlot?.(task, { once: event.once }) === false) {
+          throw new Error("The browser notification could not be queued.");
+        }
         return;
       case "sign-in":
         // A retired copy from an older computer: nothing on this Mac keeps one.
@@ -851,14 +847,6 @@ export class HomeBrowsers {
   /** The task no longer runs on this Mac, so it leaves this Mac's line. */
   leaveLine(taskId: string): void {
     this.local.leaveLine(taskId);
-  }
-
-  /**
-   * Input about to leave for the task's model. A computer that runs work
-   * holds its own slots and checks them as its model is handed the input.
-   */
-  currentInput(taskId: string, input: SessionInput): SessionInput {
-    return this.there.holds(taskId) ? input : this.local.currentInput(taskId, input);
   }
 
   /** A new run of this Mac's browsers: these tasks of its own that were in line are woken. */

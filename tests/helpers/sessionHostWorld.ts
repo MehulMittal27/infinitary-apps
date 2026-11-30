@@ -316,10 +316,6 @@ export async function placed(
     updateReturnMs?: number;
     /** The commit name a conversation's shell carries (`workspace/commitName.ts`). */
     commitName?: SessionHostOptions["commitName"];
-    /** What the task's model is handed as each input reaches it. */
-    currentInput?: SessionHostOptions["currentInput"];
-    /** Capability-specific cases must not change the shared runtime's model for later cases. */
-    runtime?: ModelRuntime;
   } = {},
 ) {
   const home = standInHome();
@@ -386,7 +382,6 @@ export async function placed(
           ...(copies ? { copies } : {}),
           ...(options.leftovers ? { leftovers: options.leftovers } : {}),
           ...(options.commitName ? { commitName: options.commitName } : {}),
-          ...(options.currentInput ? { currentInput: options.currentInput } : {}),
           ask,
           factories: {
             pi: options.toolSignal
@@ -407,7 +402,7 @@ export async function placed(
           bind: async (binding) =>
             binding.backend === "claude" && options.claude
               ? options.claude.binding
-              : { backend: "pi", runtime: options.runtime ?? runtime },
+              : { backend: "pi", runtime },
           ...(options.probeMedia ? { probeMedia: options.probeMedia } : {}),
           ...(options.probeTypeface ? { probeTypeface: options.probeTypeface } : {}),
           ...(options.tools ? { tools: options.tools } : {}),

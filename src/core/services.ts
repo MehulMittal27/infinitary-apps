@@ -1402,7 +1402,6 @@ export async function createServices(
     .map((task) => task.id);
   if (!options.paused)
     recoverAtBoot({
-      localTaskIds,
       enteredSafeMode,
       jobs,
       tasks,

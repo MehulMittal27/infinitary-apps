@@ -76,7 +76,6 @@ export function keptPagesIn(folderOf: (taskId: string) => string | undefined): K
       return (error as NodeJS.ErrnoException).code === "ENOENT" ? {} : "unreadable";
     }
   };
-  /** The file as read, or nothing when it keeps nothing this run can read. */
   const readable = (taskId: string): KeptFile => {
     const file = load(taskId);
     return file === "unreadable" ? {} : file;

@@ -485,7 +485,7 @@ export class CrewmateCommands {
       if (typeof slot === "string") {
         const line = this.core.slots.join(taskId);
         const count = NUMBER_WORDS[this.core.max] ?? String(this.core.max);
-        return refused(noSlotWords({ count, computer: HERE.this, why: slot, line }));
+        return refused(noSlotWords({ count, computer: HERE.this, line }));
       }
       const why = this.core.stopped.get(taskId);
       browser = await this.core.start(

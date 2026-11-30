@@ -6,7 +6,6 @@ import { hearsClientJobEnds } from "@shared/contractFeatures";
 import { crewSpeedSchema } from "@shared/crewSpeed";
 import { HOME } from "@shared/deviceNames";
 import { invokeContract, type WorkInvokeChannel } from "@shared/ipc";
-import type { BrowserSlotRange, SessionInput } from "@shared/sessionInput";
 import {
   isWorkOrderChannel,
   PLACED_EVENTS_MAX_PER_REQUEST,
@@ -136,12 +135,6 @@ export type SessionHostOptions = {
   /** Asks the home one work request; asked again after every drop until it answers. */
   ask: (channel: WorkInvokeChannel, args: unknown, signal?: AbortSignal) => Promise<unknown>;
   factories: Partial<SessionFactories>;
-  /**
-   * What the task's model is to be handed now, for words that can go stale
-   * between the home sending them and this computer handing them over
-   * (docs/task-browser.md, "Waiting for a free browser").
-   */
-  currentInput?: (task: string, input: SessionInput) => SessionInput;
   /** The binding the home described, resolved with this computer's own sign-ins. */
   bind: (binding: PlacedSpec["binding"]) => Promise<SessionBinding>;
   /**
@@ -698,7 +691,7 @@ export class SessionHost {
       case "inf:session:prompt": {
         const [prompt] = request as WorkOrderRequest<"inf:session:prompt">;
         if (prompt.compaction) held.compaction = prompt.compaction;
-        answer = this.prompt(held, prompt.orderId, prompt.text, prompt.images, prompt.browserSlots);
+        answer = this.prompt(held, prompt.orderId, prompt.text, prompt.images);
         break;
       }
       case "inf:session:steer": {
@@ -709,9 +702,7 @@ export class SessionHost {
         // crewmate carries on by itself takes them too (INF-2603).
         if (!held.state.running && !session.isStreaming()) answer = { delivered: false };
         else {
-          if (steer.browserSlots?.length)
-            await session.steer(steer.text, steer.images, undefined, steer.browserSlots);
-          else await session.steer(steer.text, steer.images);
+          await session.steer(steer.text, steer.images);
           answer = { delivered: true };
         }
         break;
@@ -922,13 +913,9 @@ export class SessionHost {
         ),
         folders.temp,
       );
-      const currentInput = this.options.currentInput;
       const sessionSpec: SessionSpec = {
         machine: LOCAL_MACHINE_ID,
         owner: held.task,
-        ...(currentInput
-          ? { currentInput: (input: SessionInput) => currentInput(held.task, input) }
-          : {}),
         cwd: folders.work,
         binding,
         ...(spec.model ? { model: spec.model } : {}),
@@ -1224,7 +1211,6 @@ export class SessionHost {
     orderId: string,
     text: string,
     images: WorkOrderRequest<"inf:session:prompt">[0]["images"],
-    browserSlots?: BrowserSlotRange[],
   ): { turn: number } {
     const session = this.conversation(held);
     if (held.state.running) throw new Error("A turn is already running here.");
@@ -1245,10 +1231,7 @@ export class SessionHost {
       this.ended(held, turn, "failed", new StoppedBeforeStartError().message, true);
       return { turn };
     }
-    const running = browserSlots?.length
-      ? session.prompt(text, images, undefined, browserSlots)
-      : session.prompt(text, images);
-    held.turnOver = running.then(
+    held.turnOver = session.prompt(text, images).then(
       () => this.ended(held, turn, "done"),
       (error: unknown) =>
         this.ended(

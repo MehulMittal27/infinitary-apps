@@ -28,7 +28,6 @@ import { type AttachmentRef, attachmentWords } from "@shared/attachments";
 import { ATTACHMENTS_DROPPED_NOTE } from "@shared/cards";
 import { isFeedbackRequest } from "@shared/feedback";
 import type { ServedOrigin } from "@shared/servedFrame";
-import { joinSessionInputs, type SessionInput } from "@shared/sessionInput";
 import type { Through } from "@shared/through";
 import { FROM_THE_COMMAND } from "../integrations/commandWords";
 import type { InboxRow, WAKE_ENVELOPE_VERSION } from "../storage/inboxStore";
@@ -264,51 +263,17 @@ export function replyWordsSpan(wake: WakeBody): { from: number; to: number } | u
  * ledger's copy and the served copy are the same bytes.
  */
 export function renderWake(wake: string | Pick<WakeEnvelope, "facts" | "ways" | "text">): string {
-  return wordWake(wake).text;
-}
-
-function wordWake(wake: Parameters<typeof renderWake>[0]): { text: string; worded: boolean } {
-  if (typeof wake === "string") return { text: wake, worded: false };
+  if (typeof wake === "string") return wake;
   const facts = wake.facts;
-  if (!facts) return { text: wake.text ?? "", worded: false };
+  if (!facts) return wake.text ?? "";
   try {
-    return { text: renderFacts(facts, wake), worded: true };
+    return renderFacts(facts, wake);
   } catch {
     // A known kind whose facts are not the shape this build words - a row
     // an older build queued, or a malformed one - is served as data, never
     // thrown: one row must not wedge its lane's drain.
-    return { text: wake.text ?? unknownWake(facts, wake.ways), worded: false };
+    return wake.text ?? unknownWake(facts, wake.ways);
   }
-}
-
-export function renderWakeInput(wake: Parameters<typeof renderWake>[0]): SessionInput {
-  const { text, worded } = wordWake(wake);
-  if (!worded || typeof wake === "string" || !wake.facts) return { text };
-  const facts = wake.facts;
-  if (
-    facts.kind === "browser-slot" &&
-    facts.held === true &&
-    !facts.ended &&
-    typeof facts.offer === "string" &&
-    facts.offer.length > 0
-  )
-    return { text, browserSlots: [{ offer: facts.offer, start: 0, end: text.length }] };
-  if (
-    facts.kind === "responses-cancelled" ||
-    facts.kind === "response-request" ||
-    facts.kind === "attachments-kept" ||
-    facts.kind === "attachments-dropped" ||
-    facts.kind === "kept-merge-guidance"
-  ) {
-    if (typeof facts.guidance === "string") return { text };
-    const nested = renderWakeInput({ facts: facts.guidance, ways: wake.ways });
-    const shifted = joinSessionInputs([
-      facts.kind === "attachments-dropped" ? ATTACHMENTS_DROPPED_NOTE : undefined,
-      nested,
-    ]);
-    return { text, ...(shifted.browserSlots ? { browserSlots: shifted.browserSlots } : {}) };
-  }
-  return { text };
 }
 
 const CARRIER_WORDS: KindWords<CarrierFacts> = {
@@ -436,16 +401,13 @@ export function leadingFirst<Row extends Pick<InboxRow, "facts">>(rows: readonly
  * each row a quit or crash cut a turn on opens with `RESTART_REPLAY_NOTE`,
  * so the crewmate reads a replay as one, never as new work.
  */
-export function laneTurnInput(rows: readonly InboxRow[]): SessionInput {
-  return joinSessionInputs(
-    leadingFirst(rows).map((row) =>
-      joinSessionInputs([row.cuts > 0 ? RESTART_REPLAY_NOTE : undefined, renderWakeInput(row)]),
-    ),
-  );
-}
-
 export function laneTurnText(rows: readonly InboxRow[]): string {
-  return laneTurnInput(rows).text;
+  return leadingFirst(rows)
+    .map((row) => {
+      const body = renderWake(row);
+      return row.cuts > 0 ? `${RESTART_REPLAY_NOTE}\n\n${body}` : body;
+    })
+    .join("\n\n");
 }
 
 /**

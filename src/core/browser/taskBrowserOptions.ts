@@ -55,21 +55,14 @@ export type TaskBrowsersOptions = {
    */
   onReturned?: (taskId: string, returned: BrowserReturned) => void;
   /**
-   * A task in line for a browser here has its turn, or keeps its place after
+   * A browser became available for a task waiting here, including after
    * a restart (docs/task-browser.md, "Waiting for a free browser"): its
    * crewmate's wake, named by `once` so the inbox queues it once. With none,
    * a refused open joins no line.
    */
   onSlot?: SlotLineOptions["wake"];
-  /**
-   * What that wake said no longer stands - the hold ran out or gave way, or
-   * the task left the line - so it must not be delivered as an offer.
-   */
-  onSlotEnded?: (taskId: string, once: string) => void;
   /** Whether wakes reach the tasks at all, now or once reached; yes when absent. */
   slotWakes?: () => boolean;
-  /** Whether a wake sent now would leave this computer; yes when absent. */
-  slotReachable?: () => boolean;
   max?: number;
   idleMs?: number;
   /** Runs `fn` after `ms` and answers its cancel; injected so a test drives the clock. */

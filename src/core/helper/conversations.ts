@@ -185,13 +185,7 @@ export async function startConversations(options: {
   load?: import("../placed/loadLine").LoadLine;
   /** What this computer's finished tasks left, which a cleanup look acts on (docs/leftover-programs.md). */
   leftBehind?: import("../tasks/leftBehind").LeftBehindHere;
-  ask: (
-    channel: WorkInvokeChannel,
-    args: unknown,
-    signal?: AbortSignal,
-    sends?: () => boolean | "wait",
-    onSend?: (accepted: boolean) => void,
-  ) => Promise<unknown>;
+  ask: (channel: WorkInvokeChannel, args: unknown, signal?: AbortSignal) => Promise<unknown>;
   /** Asks the home once, while it is in reach, and never again; a task browser's fact and pictures ride it. */
   tell?: (channel: WorkInvokeChannel, args: unknown) => Promise<unknown>;
   /** This computer's browser engine and command process; absent, it keeps no task browsers. */
@@ -212,8 +206,6 @@ export async function startConversations(options: {
   homeVersion?: () => string | null;
   /** The contract changes its home listed, while known (`handover-files.md`). */
   homeChanges?: () => readonly string[] | null;
-  /** Whether a request asked now leaves for the home at once. */
-  homeConnected?: () => boolean;
   /**
    * Whether a crewmate's builds and tests here stay below the UI: on the
    * home's own Mac, whose window draws the character (`separateMac`).
@@ -284,7 +276,6 @@ export async function startConversations(options: {
           ask: options.ask,
           log: (line) => log(`browser: ${line}`),
           ...(options.homeChanges ? { homeChanges: options.homeChanges } : {}),
-          ...(options.homeConnected ? { homeConnected: options.homeConnected } : {}),
         }).catch((error: unknown) => {
           log(`no task channel, so no crewmate here has a browser: ${messageOf(error)}`);
           return undefined;
@@ -356,7 +347,6 @@ export async function startConversations(options: {
     ...(options.homeChanges ? { homeChanges: options.homeChanges } : {}),
     ...(browsers
       ? {
-          currentInput: (task, text) => browsers.browsers.currentInput(task, text),
           commands: {
             grant: (task, tools) => browsers.grant(task, tools),
             close: (task) => browsers.close(task),

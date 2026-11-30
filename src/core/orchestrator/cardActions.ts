@@ -1130,16 +1130,8 @@ export class CardActions {
     this.browsers.pageUnanswered(taskId, unanswered);
   }
 
-  browserSlot(taskId: string, slot: BrowserSlot): void {
-    this.browsers.browserSlot(taskId, slot);
-  }
-
-  browserSlotEnded(taskId: string, once: string): void {
-    this.browsers.browserSlotEnded(taskId, once);
-  }
-
-  retireBrowserWakes(taskIds: readonly string[]): void {
-    this.browsers.retireBrowserWakes(taskIds);
+  browserSlot(taskId: string, slot: BrowserSlot): boolean {
+    return this.browsers.browserSlot(taskId, slot);
   }
 
   holdReturnWords(taskId: string, words: string | null): void {

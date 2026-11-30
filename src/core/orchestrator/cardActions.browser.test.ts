@@ -6,7 +6,6 @@
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  */
 import type { Card } from "@shared/cards";
-import type { SessionInput } from "@shared/sessionInput";
 import {
   SAVED_SIGN_IN_FAILED_LABEL,
   SIGN_IN_MYSELF_LABEL,
@@ -18,25 +17,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
-  fakeQueuedSteerCrewmate,
   intentOf,
-  reboot,
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
-import { failTurn } from "../../../tests/helpers/idleLadderHarness";
-import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { harness as browserStandIn } from "../../../tests/helpers/taskBrowserStandIn";
-import { computerUnder } from "../../../tests/helpers/workComputerLine";
-import { recoverAtBoot } from "../bootRecovery";
 import { startWords } from "../browser/pageStartSteps";
-import type { BrowserSlot } from "../browser/taskBrowsers";
 import { BROWSER_SIGN_IN_STEP, EMIT_CARD_TOOL } from "../pi/cardTool";
 import { CREWMATE_BROWSER_LINE } from "../pi/piResources";
-import { browserSlotWords } from "../prompts/browserSlot";
 import { bindTool } from "../session/tools";
 import type { TaskRecord } from "../storage/taskRecords";
-import { TaskService } from "../tasks/taskService";
 import { THREAD_BROWSER_HELD } from "./captainWakes";
 import type { CrewmateSpec } from "./crewSession";
 import { renderWake } from "./wakes";
@@ -93,15 +82,11 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
       /** Whether the browser uses a save its crewmate's word can mark. */
       marks?: boolean;
       grant?: () => Promise<{ ok: true } | { ok: false; text: string }>;
-      /** This Mac's own slot line, asked as input leaves for the model. */
-      currentInput?: (taskId: string, input: SessionInput) => SessionInput;
-      /** The crewmate's backend, when a case needs one that takes no words mid-turn. */
-      crewmate?: ReturnType<typeof fakeCrewmate>;
       /** A read-only check whose deliverable is an answer (INF-1317), not a booking. */
       readOnly?: boolean;
     } = {},
   ) {
-    const crewmate = answers.crewmate ?? fakeCrewmate();
+    const crewmate = fakeCrewmate();
     const held = { current: false };
     /** The task's browser fact as the stand-in holds it now; a case moves it. */
     const shown: { fact: TaskBrowserFact | undefined } = { fact: OPEN };
@@ -138,7 +123,6 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
         async (): Promise<{ ok: true } | { ok: false; text: string }> =>
           answers.grant ? answers.grant() : { ok: true },
       ),
-      ...(answers.currentInput ? { currentInput: answers.currentInput } : {}),
     };
     const h = setup(crewmate, {
       now: hostClock,
@@ -179,6 +163,42 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     const saved = () => h.cardStore.listOpen().find((card) => card.taskId === taskId);
     return { ...h, crewmate, taskId, emitCard, saved, browsers, held, shown, calls, endTurn };
   }
+
+  // docs/task-browser.md: waiting tasks receive one durable notification when a browser stops.
+  it("wakes the crewmate once for its turn in the browser wait list, by the wake's name", async () => {
+    const h = await crewmateWithBrowser();
+    await h.endTurn();
+    const prompts = h.crewmate.promptCalls.length;
+    const slot = { once: "browser-slot:run-1:t5:1" };
+    expect(h.supervisor.cardActions.browserSlot(h.taskId, slot)).toBe(true);
+    await tick();
+    expect(h.crewmate.promptCalls.slice(prompts)).toEqual([
+      renderWake({ facts: { kind: "browser-slot" } }),
+    ]);
+    expect(h.inbox.woken(h.taskId, slot.once)).toBe(true);
+    await h.endTurn();
+    h.supervisor.cardActions.browserSlot(h.taskId, slot);
+    await tick();
+    expect(h.crewmate.promptCalls).toHaveLength(prompts + 1);
+  });
+
+  it("acknowledges a browser notification only after its inbox transaction succeeds", async () => {
+    const h = await crewmateWithBrowser();
+    await h.endTurn();
+    const slot = { once: "browser-slot:run-1:write-failure:1" };
+    h.db.exec(`
+      CREATE TEMP TRIGGER reject_browser_notification BEFORE INSERT ON inbox_once
+      WHEN NEW.once_key = 'browser-slot:run-1:write-failure:1'
+      BEGIN SELECT RAISE(ABORT, 'The notification could not be saved.'); END;
+    `);
+    expect(h.supervisor.cardActions.browserSlot(h.taskId, slot)).toBe(false);
+    await tick();
+    expect(h.inbox.woken(h.taskId, slot.once)).toBe(false);
+    h.db.exec("DROP TRIGGER reject_browser_notification");
+    expect(h.supervisor.cardActions.browserSlot(h.taskId, slot)).toBe(true);
+    await tick();
+    expect(h.inbox.woken(h.taskId, slot.once)).toBe(true);
+  });
 
   /**
    * INF-1317 (INF-1322): a read-only check asked the captain to sign in to
@@ -835,255 +855,6 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     await tick();
     expect(told()).toEqual([wake]);
   });
-
-  // The captain's ask that the oldest waiting task get one durable wake when a browser frees
-  // (docs/task-browser.md, "Waiting for a free browser").
-  it("wakes the crewmate once for its turn in the browser wait list, by the wake's name", async () => {
-    const h = await crewmateWithBrowser();
-    await h.endTurn();
-    const prompts = h.crewmate.promptCalls.length;
-    const slot = { held: true, once: "browser-slot:run-1:t5:1" };
-    h.supervisor.cardActions.browserSlot(h.taskId, slot);
-    await tick();
-    expect(h.crewmate.promptCalls.slice(prompts)).toEqual([
-      renderWake({ facts: { kind: "browser-slot", held: true, offer: slot.once } }),
-    ]);
-    expect(h.inbox.woken(h.taskId, slot.once)).toBe(true);
-    await h.endTurn();
-    h.supervisor.cardActions.browserSlot(h.taskId, slot);
-    await tick();
-    expect(h.crewmate.promptCalls).toHaveLength(prompts + 1);
-  });
-
-  // The captain's ask that a hold last 5 minutes: a wake nobody read yet must not outlive it.
-  // An end may be heard before its wake, as from a computer whose messages cross.
-  it.each([
-    ["its end follows it", ["wake 1", "end 1"], []],
-    ["its end is heard first", ["end 1", "wake 1"], []],
-    ["a later wake replaces it", ["wake 1", "wake 2"], [2]],
-  ])("delivers only a browser wake whose words still stand when %s", async (_how, heard, said) => {
-    // Its turn runs on and takes no words mid-turn, so a wake waits unread.
-    const h = await crewmateWithBrowser({ crewmate: fakeQueuedSteerCrewmate() });
-    const prompts = h.crewmate.promptCalls.length;
-    const once = (n: number) => `browser-slot:run-1:t5:${n}`;
-    for (const step of heard) {
-      const [what, n] = step.split(" ") as [string, string];
-      const name = once(Number(n));
-      if (what === "end") h.supervisor.cardActions.browserSlotEnded(h.taskId, name);
-      else h.supervisor.cardActions.browserSlot(h.taskId, { held: true, once: name });
-      await tick();
-    }
-    await h.endTurn();
-    expect(h.crewmate.promptCalls.slice(prompts)).toEqual(
-      said.map((n) => renderWake({ facts: { kind: "browser-slot", held: true, offer: once(n) } })),
-    );
-  });
-
-  /** The words a lane carries for the wake offering a held slot under `offer`, and once it ended. */
-  const offerWords = (offer: string) =>
-    renderWake({ facts: { kind: "browser-slot", held: true, offer } });
-  const endedWords = (offer: string) =>
-    renderWake({ facts: { kind: "browser-slot", held: false, offer, ended: true } });
-  const OFFER = "browser-slot:run-1:t5:1";
-  const HELD = browserSlotWords({ held: true });
-  const ENDED = browserSlotWords({ held: false, ended: true });
-
-  /**
-   * A crewmate on this Mac whose turn in a real browser wait list has come.
-   * The list's timer never fires and no end is passed on, so only the check
-   * made as input leaves for the model can know the hold is over.
-   */
-  async function offeredASlot(crewmate = fakeCrewmate()) {
-    const prompted = vi.spyOn(crewmate, "prompt");
-    const offered: BrowserSlot[] = [];
-    const line = browserStandIn({ max: 1, now: hostClock, session: "run-1" });
-    const ask = (task: string) =>
-      line.browsers.forTask(task).navigate({ url: "http://localhost:5173/" });
-    await ask("t1");
-    await ask("t5");
-    const h = await crewmateWithBrowser({
-      crewmate,
-      currentInput: (_taskId, text) => line.browsers.currentInput("t5", text),
-    });
-    await line.browsers.forTask("t1").close();
-    offered.push(...line.slots.map((wake) => wake.slot));
-    const offer = () => {
-      const [slot] = offered;
-      if (!slot) throw new Error("No slot was offered.");
-      h.supervisor.cardActions.browserSlot(h.taskId, slot);
-    };
-    const readInput = ([text, , , browserSlots]: Parameters<typeof crewmate.prompt>) => {
-      const read = h.sessionSpecs.at(-1)?.currentInput;
-      if (!read) throw new Error("The backend was not given its hold owner's input check.");
-      return read({ text, ...(browserSlots ? { browserSlots } : {}) }).text;
-    };
-    return { h, offer, prompted, readInput };
-  }
-
-  // The captain's ask that the wake expire after 5 minutes, whatever became of the word that it did.
-  it.each([
-    ["offers the slot while it is held", minutes(4), HELD, ENDED],
-    ["says the offer ended once its hold ran out", minutes(5), ENDED, HELD],
-  ])("on a prompt that waited behind a turn, %s", async (_how, waited, said, unsaid) => {
-    const { h, offer, prompted, readInput } = await offeredASlot(fakeQueuedSteerCrewmate());
-    const prompts = prompted.mock.calls.length;
-    offer();
-    await tick();
-    hostNow += waited;
-    await h.endTurn();
-    const handed = prompted.mock.calls.slice(prompts);
-    expect(handed.map(([text]) => text).join("\n")).toContain(HELD);
-    const told = handed.map(readInput).join("\n");
-    expect(told).toContain(said);
-    expect(told).not.toContain(unsaid);
-  });
-
-  it("steers into a running turn word that an offer ended, when its hold ran out on the way", async () => {
-    const { h, offer, readInput } = await offeredASlot();
-    hostNow += minutes(5);
-    offer();
-    await tick();
-    expect(h.crewmate.steer.mock.calls.map(([text]) => text).join("\n")).toContain(HELD);
-    const steered = h.crewmate.steer.mock.calls.map(readInput).join("\n");
-    expect(steered).toContain(ENDED);
-    expect(steered).not.toContain(HELD);
-  });
-
-  it("retries a turn that took an offer up with word that it ended, once its end arrives", async () => {
-    const h = await crewmateWithBrowser();
-    await h.endTurn();
-    const prompts = h.crewmate.promptCalls.length;
-    h.supervisor.cardActions.browserSlot(h.taskId, { held: true, once: OFFER });
-    await tick();
-    expect(h.crewmate.promptCalls.slice(prompts)).toEqual([offerWords(OFFER)]);
-    h.supervisor.cardActions.browserSlotEnded(h.taskId, OFFER);
-    await failTurn(h.crewmate, h.taskId, "upstream 529 overloaded");
-    hostNow = Math.max(hostNow, ...h.inbox.allFor(h.taskId).map((row) => row.nextAttemptAt ?? 0));
-    await h.supervisor.watch.sweepInbox(hostNow);
-    await tick();
-    const retried = h.crewmate.promptCalls.slice(prompts + 1).join("\n");
-    expect(retried).toContain(endedWords(OFFER));
-    expect(retried).not.toContain(offerWords(OFFER));
-  });
-
-  /** The app quits and starts again over the same record, as services.ts boots it. */
-  function restarted(
-    h: Awaited<ReturnType<typeof crewmateWithBrowser>>,
-    open: () => Promise<ReturnType<typeof fakeCrewmate>>,
-  ) {
-    h.supervisor.disposeAll();
-    // Opening the record again marks the turn that ran as interrupted, as a launch does.
-    const tasks = new TaskService({ db: h.db, strict: true, now: hostClock });
-    const next = reboot(h, open, { now: hostClock, inbox: h.inbox, tasks });
-    next.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
-    const boot = () => {
-      h.inbox.resetInFlight();
-      recoverAtBoot({
-        enteredSafeMode: false,
-        jobs: { reportInterrupted: () => [] },
-        tasks,
-        localTaskIds: [h.taskId],
-        supervisor: next,
-        inbox: h.inbox,
-        now: hostClock,
-        broadcastEvent: () => {},
-      });
-    };
-    return { next, boot };
-  }
-
-  // The captain's ask that after a restart every waiting task be woken again: no
-  // offer of the last run, whose slot went with it, may arrive first.
-  it.each([
-    ["waited unread", fakeQueuedSteerCrewmate, false],
-    ["was in a turn the quit cut off", fakeCrewmate, true],
-  ])("carries no offer of the last run into a restart when it %s", async (_how, backend, taken) => {
-    const h = await crewmateWithBrowser({ crewmate: backend() });
-    if (taken) await h.endTurn();
-    h.supervisor.cardActions.browserSlot(h.taskId, { held: true, once: OFFER });
-    await tick();
-    const after = fakeCrewmate();
-    const { next, boot } = restarted(h, async () => after);
-    boot();
-    await tick();
-    // Past the pause a cut turn waits out.
-    hostNow = Math.max(hostNow, ...h.inbox.allFor(h.taskId).map((row) => row.nextAttemptAt ?? 0));
-    await next.watch.sweepInbox(hostNow);
-    await tick();
-    const told = () =>
-      [...after.promptCalls, ...after.steer.mock.calls.map(([text]) => text)].join("\n");
-    expect(told()).not.toContain(offerWords(OFFER));
-    expect(told().includes(endedWords(OFFER))).toBe(taken);
-    next.disposeAll();
-  });
-
-  it("reads a wake again after the conversation opens, so an end meanwhile is what it says", async () => {
-    const h = await crewmateWithBrowser();
-    await h.endTurn();
-    const after = fakeCrewmate();
-    let opens = () => {};
-    const opening = new Promise<void>((resolve) => {
-      opens = resolve;
-    });
-    const { next } = restarted(h, async () => {
-      await opening;
-      return after;
-    });
-    h.inbox.enqueue(h.taskId, { facts: { kind: "browser-slot", held: true, offer: OFFER } });
-    // The sweep claims the wake, then waits for the conversation to open.
-    const swept = next.watch.sweepInbox(hostNow);
-    await tick();
-    next.cardActions.browserSlotEnded(h.taskId, OFFER);
-    opens();
-    await swept;
-    await tick();
-    expect(after.promptCalls.join("\n")).toContain(endedWords(OFFER));
-    expect(after.promptCalls.join("\n")).not.toContain(offerWords(OFFER));
-    next.disposeAll();
-  });
-
-  // `browser-slot-wake.md`: a home that came back older takes no wake, and the
-  // next one that lists the change must find the waiting task still first.
-  it.each([
-    ["a slot freed while the older one answered", false],
-    ["a wake the older one was never sent", true],
-  ])(
-    "wakes a work computer's waiting task once a compatible home returns, after %s",
-    async (_how, pending) => {
-      const h = await crewmateWithBrowser();
-      await h.endTurn();
-      const prompts = h.crewmate.promptCalls.length;
-      let listed = ["browser-slot-wake"];
-      const forWaiting = (task: string) => task === "t5";
-      const work = await computerUnder(scratchDir("infinitary-work-line-"), () => listed, {
-        onSlot: (task, slot) => {
-          if (forWaiting(task)) h.supervisor.cardActions.browserSlot(h.taskId, slot);
-        },
-        onSlotEnded: (task, once) => {
-          if (forWaiting(task)) h.supervisor.cardActions.browserSlotEnded(h.taskId, once);
-        },
-      });
-      // The home that accepts the wait has already welcomed this computer.
-      work.computer.homeReached();
-      for (const task of ["t1", "t2", "t3", "t4"]) await work.open(task);
-      await work.open("t5");
-      work.away.down = pending;
-      if (pending) await work.computer.browsers.forTask("t1").close();
-      listed = ["page-unanswered"];
-      work.computer.homeReached();
-      if (!pending) await work.computer.browsers.forTask("t1").close();
-      work.reach();
-      await tick();
-      expect(h.crewmate.promptCalls.slice(prompts)).toEqual([]);
-      expect(work.sent.filter((kind) => kind.startsWith("slot"))).toEqual([]);
-      listed = ["browser-slot-wake"];
-      work.computer.homeReached();
-      await tick();
-      const said = h.crewmate.promptCalls.slice(prompts);
-      expect(said).toHaveLength(1);
-      expect(said[0]).toContain("A task browser slot is held for this task");
-    },
-  );
 
   // The captain's words on INF-155's sign-in card: "i clicked "open browser",
   // finished the sign in process and came back. but the card is still here".

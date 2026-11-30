@@ -1,6 +1,5 @@
 import type {
   TaskBrowserAskKind,
-  TaskBrowserCommandResult,
   TaskBrowserControl,
   TaskBrowserFact,
   TaskBrowserHandle,
@@ -168,10 +167,8 @@ export type BrowsersCore = {
   readonly stopped: Map<string, string>;
   /** Task browsers this Mac runs at once. */
   readonly max: number;
-  /** The tasks in line for a browser here, and the slots held for them. */
+  /** The FIFO places and pending notifications for browsers here. */
   readonly slots: Pick<SlotLine, "take" | "join">;
-  /** The captain takes the task's open browser, as his Take control does. */
-  takeControl(taskId: string): Promise<TaskBrowserCommandResult>;
   /** Whether the task closed since this was called: what was asked for before must not outlive it. */
   closeFence(taskId: string): () => boolean;
   readonly timer: (ms: number, fn: () => void) => () => void;
@@ -369,4 +366,25 @@ export async function loadOwn(
   } finally {
     entry.loading = false;
   }
+}
+
+/** Nothing the page said, or where it moved, while the captain held it reaches the crewmate. */
+export function forgetCaptainState(browser: Browser): void {
+  browser.notices.forget();
+  for (const entry of browser.pages) {
+    entry.diagnostics.clear();
+    entry.moved = undefined;
+    entry.answered = undefined;
+  }
+}
+
+/** Older commands without a handle still address the current browser. */
+export function isBrowserHandled(
+  browser: Browser,
+  handle: TaskBrowserHandle | undefined,
+  session: string,
+): boolean {
+  return (
+    handle === undefined || (handle.session === session && handle.generation === browser.generation)
+  );
 }

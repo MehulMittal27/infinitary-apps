@@ -15,7 +15,6 @@ import {
   type TypedFailure,
 } from "@shared/plainProblem";
 import { PROVIDER_CATALOG } from "@shared/providers";
-import { joinSessionInputs, type SessionInput } from "@shared/sessionInput";
 import type { HandoverFile } from "@shared/work";
 import { ComputerBehindError } from "../connection/contractChanges";
 import { renderDirections } from "../knowledge/directions";
@@ -53,7 +52,7 @@ import { sortReport } from "./reportSort";
 import { ReportSorting, relayRecovery } from "./reportSorting";
 import { PENDING_RESPONSES_END, PENDING_RESPONSES_OPENING } from "./reportWakes";
 import { installText, ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
-import { keptReportNote, laneTurnInput, type TypedWake } from "./wakes";
+import { keptReportNote, laneTurnText, type TypedWake } from "./wakes";
 
 /**
  * The task timeline's line for a turn whose end never arrived, ended once
@@ -253,7 +252,7 @@ export class CrewTurns {
   /** One crewmate turn: prompt to completion, then idle (multi-turn). */
   async runTurn(
     task: TaskRuntime,
-    text: string | SessionInput,
+    text: string,
     inboxIds: number[] = [],
     images?: TurnImage[],
     options: { announce?: boolean } = {},
@@ -270,12 +269,9 @@ export class CrewTurns {
     // after a renewed conversation's reason, so the crewmate checks and
     // reports again instead of redoing the work.
     const kept = this.keptReportToTell(task);
-    const input = joinSessionInputs([
-      leading.length > 0 ? laneTurnInput(leading) : undefined,
-      kept,
-      text,
-    ]);
-    let served = input.text;
+    let served = [leading.length > 0 ? laneTurnText(leading) : undefined, kept, text]
+      .filter((part) => part !== undefined)
+      .join("\n\n");
     // A captain question someone else answered while this steer waited is
     // told now, so its answerer does not answer it twice ("Shared cards").
     for (const answered of this.answeredWhileQueued(inboxIds)) served += `\n\n${answered}`;
@@ -309,9 +305,7 @@ export class CrewTurns {
       if (directions && conversation)
         task.directions = handedDirections(conversation, directions, served);
       this.noteKeptGuidance(task.id, ids, options.announce === true);
-      if (input.browserSlots?.length)
-        await task.session?.prompt(served, images, order, input.browserSlots);
-      else if (images?.length) await task.session?.prompt(served, images, order);
+      if (images?.length) await task.session?.prompt(served, images, order);
       else if (order) await task.session?.prompt(served, undefined, order);
       else await task.session?.prompt(served);
       if (this.core.disposed()) return;
@@ -1515,10 +1509,10 @@ export class CrewTurns {
       return;
     }
     const ids = this.deliverRows(task.id, rows);
-    const text = laneTurnInput(rows);
+    const text = laneTurnText(rows);
     void this.runTurn(
       task,
-      backlog ? joinSessionInputs([BACKLOG_STEER_LINE, text]) : text,
+      backlog ? `${BACKLOG_STEER_LINE}\n\n${text}` : text,
       ids,
       pictures.images,
       { announce },

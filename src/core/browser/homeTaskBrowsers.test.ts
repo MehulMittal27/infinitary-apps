@@ -3,13 +3,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
 import type { AxiChannel } from "../axi/channel";
-import { renderWakeInput } from "../orchestrator/wakes";
-import { HomeBrowsers, PlacedBrowsers } from "../placed/placedBrowsers";
-import { browserSlotWords } from "../prompts/browserSlot";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import type { TaskChange } from "../tasks/taskWriter";
 import { openTaskChannel } from "./homeTaskBrowsers";
-import type { PrivateSites } from "./privateSites";
 import { TASK_BROWSER_IDLE_MS } from "./taskBrowsers";
 
 /**
@@ -69,7 +65,7 @@ async function wired(options: Parameters<typeof harness>[0] & { commands?: boole
   return { ...h, channel, status, moved, change, close };
 }
 
-/** Holds what awaits `wait` from `hold()` on, until `release()`. */
+/** Explicit completion boundaries exercise in-flight closure without a fake clock. */
 function gate() {
   let held: Promise<void> = Promise.resolve();
   let open = () => {};
@@ -132,19 +128,17 @@ describe("a closed task's browser", () => {
   });
 
   // The captain's ask that each computer keep its own wait list: a task that moved waits there.
-  it("leaves this computer's line when it moves to another, and the next has its slot", async () => {
+  it("leaves this computer's line when it moves away, so the next task is notified", async () => {
     const { browsers, status, moved, change, slots } = await wired();
     for (const id of ["t1", "t2", "t3", "t4", "t5", "t6"]) {
       status.set(id, "active");
       await browsers.forTask(id).navigate({ url: "http://localhost:5173/" });
     }
-    browsers.stopByCaptain("t1");
-    expect(slots.map((wake) => wake.taskId)).toEqual(["t5"]);
     moved.set("t5", "work");
     change("t5");
     expect(browsers.isWaiting("t5")).toBe(false);
-    expect(slots.map((wake) => wake.taskId)).toEqual(["t5", "t6"]);
-    expect(slots[1]?.slot.held).toBe(true);
+    browsers.stopByCaptain("t1");
+    expect(slots.map((wake) => wake.taskId)).toEqual(["t6"]);
   });
 
   it("still open at the close stops and cannot be opened again", async () => {
@@ -225,39 +219,5 @@ describe("a closed task's browser", () => {
     page.release();
     expect((await pending).ok).toBe(true);
     expect(h.browsers.isOpen("t7")).toBe(true);
-  });
-});
-
-// The captain's ask that each computer keep its own wait list: only the computer
-// that holds a slot can say whether it still does.
-describe("input leaving this Mac for a task's model", () => {
-  it("is left as sent for a task on another computer, and checked here for one of this Mac's", async () => {
-    const there = new PlacedBrowsers({
-      devices: {
-        ask: async () => undefined,
-        onWorkDevice: () => () => {},
-        version: () => undefined,
-      },
-      deviceOf: (taskId) => (taskId === "t-there" ? "work" : undefined),
-      nameOf: () => "Work computer",
-      note: () => {},
-      onChange: () => {},
-      onReturned: () => {},
-      log: () => {},
-    });
-    const home = new HomeBrowsers(harness().browsers, there, {} as PrivateSites);
-    const worker = harness();
-    for (const task of ["t1", "t2", "t3", "t4", "t-there"])
-      await worker.browsers.forTask(task).navigate({ url: "http://localhost:5173/" });
-    await worker.browsers.forTask("t1").close();
-    const slot = worker.slots[0]?.slot;
-    if (!slot) throw new Error("The work computer did not offer a browser.");
-    const held = renderWakeInput({
-      facts: { kind: "browser-slot", held: slot.held, offer: slot.once },
-    });
-    expect(home.currentInput("t-there", held)).toBe(held);
-    expect(home.currentInput("t-here", held).text).toContain(
-      browserSlotWords({ held: false, ended: true }),
-    );
   });
 });

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { HERE } from "@shared/deviceNames";
 import { listsPrivateSite } from "@shared/privateSites";
-import type { SessionInput } from "@shared/sessionInput";
 import {
   FRESH_LOOK_WORDS,
   type OfferedSignIn,
@@ -32,13 +31,15 @@ import {
   type HostPopup,
 } from "../host";
 import { hideKeys } from "../keyFormats";
-import { currentSlotWords } from "../prompts/browserSlot";
+import { browserControlWords } from "../prompts/browserControl";
 import {
   addressOf,
   type Browser,
   type BrowsersCore,
   bareAddress,
+  forgetCaptainState,
   type HandBack,
+  isBrowserHandled,
   loadOwn,
   NUMBER_WORDS,
   type PageEntry,
@@ -69,8 +70,7 @@ import { blockedPageWords, clip, PageNotices, refusalWords } from "./pageNotices
 import { PageOutages } from "./pageOutages";
 import { startAfterOpen, startBeforeOpen, startMissing } from "./pageStartSteps";
 import { pagePlaces } from "./places";
-import { type ProjectPageAnswer, ProjectPages } from "./projectPages";
-import type { ProjectServer } from "./projectServer";
+import { type ProjectServer, serveProjectFolder } from "./projectServer";
 import { isPageNoise } from "./reading";
 import { SavedSignInGrants } from "./savedSignInGrants";
 import { SiteAsks } from "./siteAsks";
@@ -259,8 +259,7 @@ export class TaskBrowsers {
   private readonly grants: SavedSignInGrants;
   private readonly asks: SiteAsks;
   private readonly outages: PageOutages;
-  private readonly pages: ProjectPages;
-  /** The tasks in line for a browser here, and the slots held for them. */
+  /** The tasks in line for a browser here. */
   private readonly slots: SlotLine;
   /** How often each task closed here: an open asked for before a close takes and opens nothing. */
   private readonly closings = new Map<string, number>();
@@ -285,13 +284,10 @@ export class TaskBrowsers {
       max: this.max,
       session: this.session,
       open: this.browsers,
-      timer: this.timer,
       now: options.now ?? Date.now,
       kept: options.kept,
       wake: options.onSlot,
-      ended: options.onSlotEnded,
       wakes: options.slotWakes,
-      reachable: options.slotReachable,
     });
     // The core exists before its owners; they read each other through it once built.
     const core: BrowsersCore = {
@@ -304,7 +300,7 @@ export class TaskBrowsers {
       timer: this.timer,
       lastBook: (taskId) => this.books.get(taskId) ?? 0,
       fact: (taskId) => this.fact(taskId),
-      isHandled: (browser, handle) => this.isHandled(browser, handle),
+      isHandled: (browser, handle) => isBrowserHandled(browser, handle, this.session),
       start: (taskId, url, opened, startOptions) => this.start(taskId, url, opened, startOptions),
       moveProfile: (taskId, browser, kept, url) => this.moveProfile(taskId, browser, kept, url),
       stop: (taskId, why) => this.stop(taskId, why),
@@ -317,7 +313,6 @@ export class TaskBrowsers {
       listed: (hostname) => listsPrivateSite(this.sites, hostname),
       readSites: (taskId) => this.readSites(taskId),
       steadily: (browser, run) => this.steady.run(browser, run),
-      takeControl: (taskId) => this.takeControl(taskId),
       closeFence: (taskId) => this.closeFence(taskId),
       get commands() {
         return commands;
@@ -330,7 +325,6 @@ export class TaskBrowsers {
     const grants = new SavedSignInGrants(core);
     this.commands = commands;
     this.actions = new PageActions(core);
-    this.pages = new ProjectPages(core);
     this.grants = grants;
     this.asks = new SiteAsks(core);
     this.outages = new PageOutages(core);
@@ -376,15 +370,6 @@ export class TaskBrowsers {
   /** Wakes reach their tasks again: whatever the line still owes them goes. */
   reconsiderWaiting(): void {
     this.slots.reconsider();
-  }
-
-  /** Input about to reach the task's model: a slot offered in it is offered only while held. */
-  currentInput(taskId: string, input: SessionInput): SessionInput {
-    return currentSlotWords(input, (offer) => this.holdsSlot(taskId, offer));
-  }
-
-  holdsSlot(taskId: string, offer: string): boolean {
-    return this.slots.holds(taskId, offer);
   }
 
   /** The task runs on another computer now, which keeps a line of its own. */
@@ -699,7 +684,7 @@ export class TaskBrowsers {
    */
   async takeControl(taskId: string, handle?: TaskBrowserHandle): Promise<TaskBrowserCommandResult> {
     const browser = this.browsers.get(taskId);
-    if (!browser || !this.isHandled(browser, handle)) {
+    if (!browser || !isBrowserHandled(browser, handle, this.session)) {
       return { ok: false, text: "This browser is no longer running, so there is nothing to take." };
     }
     if (browser.control === "captain") return { ok: true };
@@ -718,7 +703,7 @@ export class TaskBrowsers {
       browser.told = undefined;
       // Until he returns it, a site his input reaches may write the clipboard (docs/task-browser.md, "Copy").
       for (const entry of browser.pages) entry.page.allowCopies();
-      this.forget(browser);
+      forgetCaptainState(browser);
       // A sign-in the crewmate asked for happens in the kept profile, where it stays.
       if (browser.request?.signIn && !browser.kept)
         await this.grants.openForSignIn(taskId, browser);
@@ -744,7 +729,7 @@ export class TaskBrowsers {
     options: TaskBrowserReturn = {},
   ): Promise<TaskBrowserCommandResult> {
     const browser = this.browsers.get(taskId);
-    if (!browser || !this.isHandled(browser, handle)) {
+    if (!browser || !isBrowserHandled(browser, handle, this.session)) {
       return {
         ok: false,
         text: "This browser is no longer running, so there is nothing to return.",
@@ -874,9 +859,95 @@ export class TaskBrowsers {
     return this.asks.answerAsk(taskId, handle, id, answer);
   }
 
-  /** The captain's click on a page from the task's project (`projectPages.ts`). */
-  openPage(taskId: string, page: ProjectPage): Promise<ProjectPageAnswer> {
-    return this.pages.open(taskId, page);
+  private async serveFolder(folder: string): Promise<ProjectServer | undefined> {
+    try {
+      return await (this.options.serve ?? serveProjectFolder)(folder);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * The captain's click on a page from the task's project
+   * (docs/task-browser.md, "A page from the project"): the page opens in the
+   * task's own browser with him in control. A browser its crewmate has open
+   * is taken first, as Take control takes it; with none open - stopped,
+   * never opened, or its task closed - a fresh one starts that is his from
+   * the start. The project folder is served on a loopback address of its own
+   * whose origin the browser registers, and that server closes with it. The
+   * answer names the browser, for the view to open on.
+   */
+  async openPage(
+    taskId: string,
+    page: ProjectPage,
+  ): Promise<{ ok: true; handle: TaskBrowserHandle } | { ok: false; text: string }> {
+    const open = this.browsers.get(taskId);
+    if (open) {
+      const taken = await this.takeControl(taskId);
+      if (!taken.ok) return taken;
+      return this.queues.run(taskId, () => this.loadPage(taskId, open, page));
+    }
+    const closedSince = this.closeFence(taskId);
+    return this.queues.run(taskId, async () => {
+      if (this.browsers.has(taskId)) {
+        return { ok: false, text: "This task's browser opened meanwhile; press the button again." };
+      }
+      const slot = this.slots.take(taskId);
+      if (typeof slot === "string") {
+        return {
+          ok: false,
+          text: `${NUMBER_WORDS[this.max] ?? this.max} task browsers are already open or opening on ${HERE.this}. Stop one, then press the button again.`,
+        };
+      }
+      const server = await this.serveFolder(page.folder);
+      if (!server) {
+        slot();
+        return { ok: false, text: `${HERE.This} could not serve this project's files.` };
+      }
+      const browser = await this.start(
+        taskId,
+        `${server.origin}/${page.path}`,
+        `you opened ${page.path} from its project in its browser`,
+        { captains: true, slot, closedSince },
+      );
+      if (!browser) {
+        server.close();
+        return {
+          ok: false,
+          text: `${HERE.This} could not open a browser for this task right now.`,
+        };
+      }
+      return this.loadPage(taskId, browser, page, server);
+    });
+  }
+
+  private async loadPage(
+    taskId: string,
+    browser: Browser,
+    page: ProjectPage,
+    given?: ProjectServer,
+  ): Promise<{ ok: true; handle: TaskBrowserHandle } | { ok: false; text: string }> {
+    if (this.browsers.get(taskId) !== browser || browser.control !== "captain") {
+      given?.close();
+      return { ok: false, text: "This task's browser stopped before the page opened." };
+    }
+    let server = given;
+    if (!server) {
+      if (browser.server?.folder === page.folder) server = browser.server;
+      else server = await this.serveFolder(page.folder);
+    }
+    if (!server) return { ok: false, text: `${HERE.This} could not serve this project's files.` };
+    if (browser.server !== server) {
+      browser.server?.close();
+      browser.server = server;
+    }
+    browser.origins.add(originKey(new URL(server.origin)));
+    const url = `${server.origin}/${page.path}`;
+    browser.firstUrl = url;
+    const entry = browser.current;
+    await loadOwn(entry, entry.page.load(url));
+    this.options.onChange?.(taskId);
+    return { ok: true, handle: { session: this.session, generation: browser.generation } };
   }
 
   /** The signed-in sites this computer keeps, by site, as Settings lists them. */
@@ -916,35 +987,8 @@ export class TaskBrowsers {
 
   /** A command's refusal while the captain holds the browser, or nothing. */
   private held(taskId: string, options?: { waiting: boolean }): BrowserAnswer | undefined {
-    const control = this.browsers.get(taskId)?.control;
-    if (control === undefined || control === "crewmate") return undefined;
-    if (control === "waiting") {
-      if (options?.waiting === false) return undefined;
-      return refused(
-        `You asked the captain to take over this task's browser, so it is paused: your browser commands refuse until the captain takes control and returns it, and then you are woken once to take a fresh look. Do other work that does not need the browser, or end your turn. ${browserCommand("withdraw")} takes the request back and keeps the browser as it is; ${browserCommand("stop")} takes it back and stops the browser.`,
-      );
-    }
-    return refused(
-      "The captain has control of this task's browser: you cannot see or use the page until the captain returns it, and then you are woken once to take a fresh look. Do other work that does not need the browser, or end your turn.",
-    );
-  }
-
-  /** Whether the captain's handle names this browser; no handle is the one there is. */
-  private isHandled(browser: Browser, handle: TaskBrowserHandle | undefined): boolean {
-    return (
-      handle === undefined ||
-      (handle.session === this.session && handle.generation === browser.generation)
-    );
-  }
-
-  /** Nothing the page said, or where it moved, while the captain held it reaches the crewmate. */
-  private forget(browser: Browser): void {
-    browser.notices.forget();
-    for (const entry of browser.pages) {
-      entry.diagnostics.clear();
-      entry.moved = undefined;
-      entry.answered = undefined;
-    }
+    const words = browserControlWords(this.browsers.get(taskId)?.control, options?.waiting);
+    return words === undefined ? undefined : refused(words);
   }
 
   /**
@@ -955,7 +999,7 @@ export class TaskBrowsers {
    */
   private handBack(taskId: string, browser: Browser, back: HandBack): void {
     this.handBackBooks(taskId, browser);
-    this.forget(browser);
+    forgetCaptainState(browser);
     browser.did = FRESH_LOOK_WORDS;
     browser.freshLook = true;
     browser.notices.notice = back.notice;
@@ -982,7 +1026,7 @@ export class TaskBrowsers {
     this.options.starts?.forget(taskId);
     this.closings.set(taskId, (this.closings.get(taskId) ?? 0) + 1);
     if (options.gone) this.removals.add(taskId);
-    // Before its browser stops, so the slot that frees is never held for it.
+    // Before its browser stops, so its close never wakes it again.
     this.slots.leave(taskId);
     // A page from the project the captain opened is his own: the task's
     // close leaves it running, and only the task's removal stops it.
@@ -1010,7 +1054,7 @@ export class TaskBrowsers {
    * again starts it there (docs/task-browser.md, "After a restart").
    */
   closeAll(): void {
-    // First, so no browser stopping now holds a slot for a task this run cannot wake.
+    // Disable notifications before shutdown stops browsers; their saved waiters survive the quit.
     this.slots.close();
     for (const [taskId, browser] of [...this.browsers]) {
       const fact = this.fact(taskId);
@@ -1050,8 +1094,7 @@ export class TaskBrowsers {
    * A fresh browser for the task, about to load `url`; `opened` is its
    * timeline line. With `kept` its first page opens in the kept profile.
    * `slot` is what its opener took (`SlotLine.take`), given up here once the
-   * start ends. Any browser but the captain's own page takes the task out of
-   * line.
+   * start ends. A successful open takes the task out of line.
    */
   private async start(
     taskId: string,
@@ -1061,7 +1104,7 @@ export class TaskBrowsers {
   ): Promise<Browser | undefined> {
     try {
       const browser = await this.launch(taskId, url, opened, options);
-      if (browser && !options.captains) this.slots.leave(taskId);
+      if (browser) this.slots.leave(taskId);
       return browser;
     } finally {
       options.slot();
@@ -1635,7 +1678,7 @@ export class TaskBrowsers {
     const served = this.endedServers.get(taskId);
     const server =
       served && ended.url.startsWith(`${served.origin}/`)
-        ? await this.pages.serve(served.folder)
+        ? await this.serveFolder(served.folder)
         : undefined;
     if (served && ended.url.startsWith(`${served.origin}/`) && !server) {
       return { ok: false, text: `${HERE.This} could not serve this project's files.` };
@@ -1655,7 +1698,7 @@ export class TaskBrowsers {
       server?.close();
       return { ok: false, text: "This task has no browser to open again." };
     }
-    const slot = this.slots.take(taskId, true);
+    const slot = this.slots.take(taskId);
     if (typeof slot === "string") {
       server?.close();
       return {

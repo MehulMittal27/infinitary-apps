@@ -3,14 +3,15 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import type { TaskBrowserFact } from "@shared/taskBrowser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { FakePage, flush } from "../../../tests/helpers/taskBrowserStandIn";
 import { computerUnder } from "../../../tests/helpers/workComputerLine";
 import { keptPagesIn } from "../browser/keptPages";
-import { SLOT_HOLD_MS } from "../browser/slotLine";
 import type { PageUnanswered } from "../browser/taskBrowsers";
 import { PlacedBrowsers } from "../placed/placedBrowsers";
+import { seedTask } from "../tasks/seedTask";
 import { ComputerBrowsers } from "./browsers";
 
 const opened: ComputerBrowsers[] = [];
@@ -186,200 +187,94 @@ describe('a work computer\'s kept page and outage, heard at the home (docs/task-
   });
 });
 
-// The captain's ask that each computer keep its own wait list and wake a waiting task
-// (docs/task-browser.md, "Waiting for a free browser"; `browser-slot-wake.md`).
-describe('a work computer\'s wait list, woken from the home (docs/task-browser.md, "On another computer")', () => {
-  it("sends the wake to a home that wakes it, and again after that computer restarts", async () => {
-    const folders = scratchDir("infinitary-work-line-");
-    const listed = () => ["browser-slot-wake"];
-    const first = await computerUnder(folders, listed);
-    for (const task of ["t1", "t2", "t3", "t4"]) await first.open(task);
-    expect((await first.open("t5")).text).toContain("This task is in line and you will be woken");
-    await first.computer.browsers.forTask("t1").close();
-    await flush();
-    const offer = {
-      task: "t5",
-      // No reading of this computer's clock crosses: the home's may differ.
-      slot: { held: true, once: expect.stringContaining(":t5:") },
-    };
-    expect(first.woken).toEqual([offer]);
-    first.computer.closeAll();
-
-    const second = await computerUnder(folders, listed);
-    second.computer.homeReached();
-    second.computer.homeReached();
-    await flush();
-    expect(second.woken).toEqual([offer]);
-    // The line is read back once: a later welcome only moves on what is held here.
-    expect(second.reads.heldTasks).toBe(1);
-    expect(second.woken[0]?.slot.once).not.toBe(first.woken[0]?.slot.once);
-  });
-
-  // The captain's ask that a woken task's slot be held 5 minutes: a task
-  // never sent its wake has had no such 5 minutes to open in.
-  it("keeps the turn of a task whose slot freed while the home was away, past 5 minutes, then wakes it once", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    try {
-      const h = await computerUnder(scratchDir("infinitary-work-line-"), () => [
-        "browser-slot-wake",
-      ]);
-      h.computer.homeReached();
-      for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
-      await h.open("t5");
-      h.away.down = true;
-      await h.computer.browsers.forTask("t1").close();
-      await vi.advanceTimersByTimeAsync(SLOT_HOLD_MS * 2);
-      expect(h.computer.browsers.isWaiting("t5")).toBe(true);
-      expect((await h.open("t6")).text).toContain("held for tasks ahead in line");
-      h.reach();
-      h.computer.homeReached();
-      h.computer.homeReached();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(h.woken).toEqual([
-        { task: "t5", slot: { held: true, once: expect.stringContaining(":t5:") } },
-      ]);
-      expect(h.ended).toEqual([]);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  // The captain's ask that a hold last 5 minutes, while its wake still waits on the home.
-  it("withdraws a wake still waiting on the home once its hold ends, and says that it ended", async () => {
+// docs/task-browser.md: each computer notifies its FIFO waiters only through a compatible home.
+describe("a work computer's notification-only wait list", () => {
+  it("sends one named wake to a compatible home and leaves no place after acknowledgement", async () => {
     const h = await computerUnder(scratchDir("infinitary-work-line-"), () => ["browser-slot-wake"]);
-    for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
+    for (const id of ["t1", "t2", "t3", "t4"]) await h.open(id);
+    expect((await h.open("t5")).text).toContain("This task is in line");
     await h.open("t5");
-    h.away.held = true;
+    await h.open("t6");
     await h.computer.browsers.forTask("t1").close();
     await flush();
-    h.computer.browsers.closeTask("t5");
+    expect(h.woken).toEqual([{ task: "t5", slot: { once: expect.stringContaining(":t5:") } }]);
+    h.computer.homeReached();
+    await flush();
+    expect(h.woken).toHaveLength(1);
+    expect(h.computer.browsers.isWaiting("t5")).toBe(false);
+    await h.computer.browsers.forTask("t2").close();
+    await flush();
+    expect(h.woken.map((wake) => wake.task)).toEqual(["t5", "t6"]);
+  });
+
+  it("keeps an owed wake through an incompatible reconnect and sends it once on recovery", async () => {
+    let changes = ["browser-slot-wake"];
+    const h = await computerUnder(scratchDir("infinitary-work-line-"), () => changes);
+    for (const id of ["t1", "t2", "t3", "t4", "t5"]) await h.open(id);
+    h.away.down = true;
+    await h.computer.browsers.forTask("t1").close();
+    changes = [];
     h.reach();
+    h.computer.homeReached();
     await flush();
     expect(h.woken).toEqual([]);
-    expect(h.ended).toEqual([{ task: "t5", once: expect.stringContaining(":t5:") }]);
-  });
-
-  // `browser-slot-wake.md`: the home that answers a held request may be an older one.
-  it("sends neither slot event to a home that came back without the change", async () => {
-    let listed = ["browser-slot-wake"];
-    const h = await computerUnder(scratchDir("infinitary-work-line-"), () => listed);
-    for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
-    await h.open("t5");
-    h.away.held = true;
-    await h.computer.browsers.forTask("t1").close();
-    await flush();
-    h.computer.browsers.closeTask("t5");
-    listed = ["page-unanswered"];
+    changes = ["browser-slot-wake"];
     h.reach();
+    h.computer.homeReached();
     await flush();
-    expect(h.sent.filter((kind) => kind.startsWith("slot"))).toEqual([]);
+    expect(h.woken.map((wake) => wake.task)).toEqual(["t5"]);
+    expect(h.reads.heldTasks).toBe(1);
   });
 
-  it("keeps an accepted but unread first wake ahead of a slot freed under an older welcome", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    try {
-      let listed = ["browser-slot-wake"];
-      const h = await computerUnder(scratchDir("infinitary-work-line-"), () => listed);
-      h.computer.homeReached();
-      for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
-      await h.open("t5");
-      await h.open("t6");
-      h.away.held = true;
-      await h.computer.browsers.forTask("t1").close();
-      const first = h.written.find(({ task, event }) => task === "t5" && event.kind === "slot");
-      if (first?.event.kind !== "slot") throw new Error("No first wake was written.");
-      await vi.advanceTimersByTimeAsync(SLOT_HOLD_MS / 5);
-      listed = [];
-      h.reach();
-      await vi.advanceTimersByTimeAsync(0);
-      await h.computer.browsers.forTask("t2").close();
-      h.computer.homeReached();
-      expect(h.woken).toEqual([]);
-      await vi.advanceTimersByTimeAsync(SLOT_HOLD_MS / 5);
-      listed = ["browser-slot-wake"];
-      h.reach();
-      await vi.advanceTimersByTimeAsync(0);
-      h.computer.homeReached();
-      await vi.advanceTimersByTimeAsync(0);
-      const held = h.woken.filter(({ slot }) => slot.held);
-      expect(held.map(({ task }) => task)).toEqual(["t5", "t6"]);
-      expect(held[0]?.slot.once).toBe(first.event.once);
-      expect(
-        h.written.filter(({ task, event }) => task === "t5" && event.kind === "slot"),
-      ).toHaveLength(1);
-      await vi.advanceTimersByTimeAsync((SLOT_HOLD_MS * 3) / 5);
-      expect(h.ended.filter(({ task }) => task === "t5")).toEqual([
-        { task: "t5", once: first.event.once },
-      ]);
-      expect(h.ended.some(({ once }) => once === held[1]?.slot.once)).toBe(false);
-    } finally {
-      vi.useRealTimers();
+  it("restores the work program's saved places in FIFO order into the home's durable inbox once", async () => {
+    const home = setup(fakeCrewmate());
+    const folders = scratchDir("infinitary-work-line-restart-");
+    for (const id of ["t5", "t6"]) {
+      seedTask(home.tasks, {
+        id,
+        title: "Read the project's page",
+        status: "interrupted",
+        sessionFile: join(folders, id, "session.jsonl"),
+        deviceId: "work",
+      });
+      // Park existing conversations so their durable inbox rows remain observable without model delivery.
+      home.tasks.starts.setQueued(id, "unqueue-task", { actor: "host" });
     }
-  });
-
-  // The approved five-minute hold ends before replay, even when its timer has not run.
-  it("rejects an elapsed held wake before reconnect delivery even when its timer has not fired", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    try {
-      const h = await computerUnder(scratchDir("infinitary-work-line-"), () => [
-        "browser-slot-wake",
-      ]);
-      h.computer.homeReached();
-      for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
-      await h.open("t5");
-      await h.open("t6");
-      h.away.held = true;
-      await h.computer.browsers.forTask("t1").close();
-      const first = h.written.find(({ task, event }) => task === "t5" && event.kind === "slot");
-      if (first?.event.kind !== "slot") throw new Error("No first wake was written.");
-      vi.setSystemTime(Date.now() + SLOT_HOLD_MS);
-      h.reach();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(h.woken).toEqual([]);
-      h.computer.homeReached();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(h.woken.filter(({ slot }) => slot.held).map(({ task }) => task)).toEqual(["t6"]);
-      expect(h.ended).toEqual([{ task: "t5", once: first.event.once }]);
-      expect(
-        h.written.filter(({ task, event }) => task === "t5" && event.kind === "slot"),
-      ).toHaveLength(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("keeps a pending slot-ended notice through an older welcome", async () => {
-    let listed = ["browser-slot-wake"];
-    const h = await computerUnder(scratchDir("infinitary-work-line-"), () => listed);
-    for (const task of ["t1", "t2", "t3", "t4"]) await h.open(task);
-    await h.open("t5");
-    h.away.held = true;
-    await h.computer.browsers.forTask("t1").close();
-    const first = h.written.find(({ task, event }) => task === "t5" && event.kind === "slot");
-    if (first?.event.kind !== "slot") throw new Error("No first wake was written.");
-    h.computer.browsers.closeTask("t5");
-    listed = [];
-    h.reach();
-    await flush();
-    expect(h.woken).toEqual([]);
-    expect(h.ended).toEqual([]);
-    listed = ["browser-slot-wake"];
-    h.reach();
-    await flush();
-    expect(h.woken).toEqual([]);
-    expect(h.ended).toEqual([{ task: "t5", once: first.event.once }]);
-  });
-
-  it("promises no wake under a home that does not list it, and sends none", async () => {
-    const older = await computerUnder(scratchDir("infinitary-work-line-"), () => [
-      "page-unanswered",
-    ]);
-    for (const task of ["t1", "t2", "t3", "t4"]) await older.open(task);
-    expect((await older.open("t5")).text).toBe(
-      "Four task browsers are already open or opening on this computer, the most it runs at once. Try again later, or carry on without it.",
+    const kept = keptPagesIn((id) => join(folders, id));
+    const h = await computerUnder(
+      folders,
+      () => ["browser-slot-wake"],
+      (task, slot) => home.supervisor.cardActions.browserSlot(task, slot),
     );
-    await older.computer.browsers.forTask("t1").close();
+    h.computer.homeReached();
+    for (const id of ["t1", "t2", "t3", "t4", "t6", "t5"]) await h.open(id);
+    expect(kept.waiting("t6")).toBeLessThan(kept.waiting("t5") ?? 0);
+    expect(h.woken).toEqual([]);
+    await h.restart();
+    h.computer.homeReached();
     await flush();
-    expect(older.woken).toEqual([]);
+    expect(h.woken.map((wake) => wake.task)).toEqual(["t6", "t5"]);
+    const names = h.woken.map((wake) => wake.slot.once);
+    expect(new Set(names).size).toBe(2);
+    for (const wake of h.woken) {
+      expect(home.inbox.woken(wake.task, wake.slot.once)).toBe(true);
+      expect(home.inbox.allFor(wake.task).map((row) => row.facts)).toEqual([
+        { kind: "browser-slot" },
+      ]);
+      expect(kept.waiting(wake.task)).toBeUndefined();
+    }
+    h.computer.homeReached();
+    await flush();
+    expect(h.woken.map((wake) => wake.slot.once)).toEqual(names);
+    expect(h.reads.heldTasks).toBe(2);
+  });
+
+  it("promises no wake to a home without the event contract", async () => {
+    const h = await computerUnder(scratchDir("infinitary-work-line-"), () => []);
+    for (const id of ["t1", "t2", "t3", "t4"]) await h.open(id);
+    expect((await h.open("t5")).text).toContain("Try again later");
+    await h.computer.browsers.forTask("t1").close();
+    await flush();
+    expect(h.woken).toEqual([]);
   });
 });

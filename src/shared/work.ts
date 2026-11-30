@@ -39,7 +39,6 @@ import { keptRecoveryWaySchema, workWaitSchema } from "./recovery";
 import { requiredActionRevisionInputSchema, requiredActionsSchema } from "./requiredActions";
 import { runbookSkillFilesSchema } from "./runbooks";
 import { sourceIdentitySchema } from "./selfSource";
-import { browserSlotRangesSchema } from "./sessionInput";
 import { placedCompactionSchema } from "./summaryPoint";
 import { heldSignInSchema, taskBrowserFactSchema, taskBrowserFrameSchema } from "./taskBrowser";
 import { firstReleaseReportSchema } from "./taskRelease";
@@ -1068,11 +1067,8 @@ export const workRequests = {
         // A task in line for a browser there is woken (`browser-slot-wake.md`).
         z.object({
           kind: z.literal("slot"),
-          held: z.boolean(),
           once: z.string().min(1).max(512),
         }),
-        // That wake's words no longer stand, so the home delivers no offer under its name (`browser-slot-wake.md`).
-        z.object({ kind: z.literal("slot-ended"), once: z.string().min(1).max(512) }),
         z.object({
           kind: z.literal("sign-in"),
           site: z.string().min(1),
@@ -1264,7 +1260,6 @@ export const workOrders = {
     effect: "change",
     request: ordered({
       text: z.string(),
-      browserSlots: browserSlotRangesSchema.optional(),
       images: z.array(sessionImageSchema).max(16).optional(),
       compaction: placedCompactionSchema.optional(),
     }),
@@ -1275,7 +1270,6 @@ export const workOrders = {
     effect: "change",
     request: ordered({
       text: z.string(),
-      browserSlots: browserSlotRangesSchema.optional(),
       images: z.array(sessionImageSchema).max(16).optional(),
     }),
     response: z.object({ delivered: z.boolean() }),

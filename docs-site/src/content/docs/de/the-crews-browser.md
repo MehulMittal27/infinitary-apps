@@ -1,5 +1,5 @@
 ---
-source: 32193bbd5782c06d
+source: 53d0dd4d61050a38
 title: Der Browser der Crew
 description: Ein Crewmitglied kann für seine Aufgabe Websites in einem eigenen Browser öffnen. Sieh ihm zu, übernimm die Steuerung, wenn eine Seite dich braucht, und entscheide, welche deiner Anmeldungen spätere Aufgaben nutzen dürfen.
 ---
@@ -31,9 +31,7 @@ Braucht eine Seite eine Anmeldung, einen Code oder eine Zahlung, fragt das Crewm
 
 Der Browser stoppt, wenn das Crewmitglied ihn schließt, wenn du **Browser stoppen** drückst, wenn seine Aufgabe geschlossen wird, nach 30 Minuten ohne Nutzung, solange niemand zusieht, oder wenn Infinitary beendet wird.
 Ein Computer führt höchstens vier Aufgabenbrowser gleichzeitig aus.
-Ist keiner frei, stellt sich ein Crewmitglied, das einen anfordert, auf diesem Computer an, und wer zuerst kommt, ist zuerst dran.
-Wird einer frei, weckt Infinitary das erste Crewmitglied in der Reihe und hält ihn 5 Minuten lang für dieses Crewmitglied frei.
-Was du selbst öffnest, wartet nicht in der Reihe: Nur vier Browser, die bereits offen sind oder gerade geöffnet werden, halten dich auf, und ein Crewmitglied, dessen reservierten Browser du genommen hast, bleibt an erster Stelle.
+Wenn kein Browser frei ist, kommt die abgewiesene Anfrage in die Warteschlange dieses Computers. Sobald ein Browser stoppt, weckt Infinitary die erste Aufgabe einmal. Es wird kein Platz reserviert; auch andere Aufgaben können den Browser zuerst öffnen, genau wie du.
 
 ## Bei der Arbeit zusehen {#watch-it-work}
 

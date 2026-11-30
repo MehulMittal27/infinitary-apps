@@ -358,12 +358,10 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/browser/outline.ts": 21,
   "src/core/browser/pageActions.ts": 58,
   "src/core/browser/pageNotices.ts": 56,
-  // Split out of taskBrowsers.ts with the words each held.
-  "src/core/browser/projectPages.ts": 7,
   "src/core/browser/projectServer.ts": 11,
   "src/core/browser/savedSignInGrants.ts": 22,
   "src/core/browser/siteAsks.ts": 5,
-  "src/core/browser/taskBrowsers.ts": 49,
+  "src/core/browser/taskBrowsers.ts": 56,
   "src/core/browser/window.ts": 24,
   "src/core/claude/claudeAuth.ts": 18,
   "src/core/claude/claudeCli.ts": 1,

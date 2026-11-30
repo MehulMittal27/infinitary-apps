@@ -102928,28 +102928,6 @@
                         "type": "string",
                         "const": "slot"
                       },
-                      "held": {
-                        "type": "boolean"
-                      },
-                      "once": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 512
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "held",
-                      "once"
-                    ]
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "slot-ended"
-                      },
                       "once": {
                         "type": "string",
                         "minLength": 1,
@@ -122850,33 +122828,6 @@
                 "text": {
                   "type": "string"
                 },
-                "browserSlots": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "offer": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "start": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "end": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "required": [
-                      "offer",
-                      "start",
-                      "end"
-                    ]
-                  }
-                },
                 "images": {
                   "maxItems": 16,
                   "type": "array",
@@ -122959,33 +122910,6 @@
                 },
                 "text": {
                   "type": "string"
-                },
-                "browserSlots": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "offer": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "start": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "end": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "required": [
-                      "offer",
-                      "start",
-                      "end"
-                    ]
-                  }
                 },
                 "images": {
                   "maxItems": 16,

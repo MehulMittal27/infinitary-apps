@@ -238,7 +238,6 @@ export type StartHelperOptions = {
       args: unknown,
       signal?: AbortSignal,
       sends?: () => boolean | "wait",
-      onSend?: (accepted: boolean) => void,
     ) => Promise<unknown>;
     tell: (channel: WorkInvokeChannel, args: unknown) => Promise<unknown>;
     browser?: ComputerBrowserParts;
@@ -250,7 +249,6 @@ export type StartHelperOptions = {
     source?: import("../selfSource/resolve").SelfSourceReader;
     homeVersion?: () => string | null;
     homeChanges?: () => readonly string[] | null;
-    homeConnected?: () => boolean;
     /** Whether its crewmates' builds and tests stay below the UI: on the home's own Mac (`separateMac`). */
     belowUi: boolean;
   }) => Promise<Conversations>;
@@ -582,8 +580,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
           ...(placedClaudePolicy ? { placedClaudePolicy } : {}),
           load: loadLine,
           leftBehind,
-          ask: (channel, args, signal, sends, onSend) =>
-            link.ask(channel, args, signal, sends, onSend),
+          ask: (channel, args, signal, sends) => link.ask(channel, args, signal, sends),
           // A browser's fact and pictures go once, while the home is in reach.
           tell: (channel, args) => link.invoke(channel, args),
           ...(options.browser
@@ -598,7 +595,6 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
           homeVersion: () => link.state().homeVersion,
           // The changes its home listed, which decide whether a report hands files on.
           homeChanges: () => link.state().homeChanges,
-          homeConnected: () => link.connection() !== null,
           belowUi: !separateMac(dataDir, options.interfaces),
         }),
       )

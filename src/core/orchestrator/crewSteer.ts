@@ -5,7 +5,6 @@ import type { TurnImage } from "@shared/cards";
 import type { AskedResponsePolicy, ResponsePolicy } from "@shared/crewResponses";
 import type { CrewSendResult } from "@shared/crewTranscript";
 import { CREWMATE_TAB_VIA, type TASK_CARD_VIA } from "@shared/provenance";
-import type { SessionInput } from "@shared/sessionInput";
 import { keepImages } from "../attachments";
 import { capWithOverflow } from "../overflow";
 import { NotOpenThere } from "../placed/crewMachines";
@@ -25,7 +24,6 @@ import { describeStatus } from "./settleService";
 import { toldInCrewmateTabLine } from "./threadWords";
 import {
   renderWake,
-  renderWakeInput,
   replyWordsSpan,
   type WakeBody,
   withAttachmentsDropped,
@@ -453,8 +451,7 @@ export class CrewSteer {
      */
     held = false,
   ): Promise<SteerDelivery> {
-    let input = renderWakeInput(body);
-    let message = input.text;
+    let message = renderWake(body);
     // A reply the captain typed under a card: the record reads the captain's words in the message.
     const words = replyWordsSpan(body);
     const captainText =
@@ -497,8 +494,7 @@ export class CrewSteer {
       const mark = guidance ? this.core.settling.approvals.holdForGuidance(taskId) : undefined;
       if (mark !== undefined) {
         const marked = withGuidanceMark(body, mark);
-        input = renderWakeInput(marked);
-        message = input.text;
+        message = renderWake(marked);
         durable = withPictures(marked);
       }
       const id = this.core.options.inbox.transaction(() => {
@@ -512,8 +508,7 @@ export class CrewSteer {
             },
             ...(typeof durable !== "string" && durable.ways ? { ways: durable.ways } : {}),
           };
-          input = renderWakeInput(durable);
-          message = input.text;
+          message = renderWake(durable);
         }
         if (response?.mode !== "expected") return this.enqueueSteer(taskId, durable);
         const requested = this.core.options.inbox.requestResponse(
@@ -533,8 +528,7 @@ export class CrewSteer {
         if (response.ask)
           this.core.options.tasks.capture.tieRequest(response.ask, taskId, requested.request.id);
         durable = requested.body;
-        input = renderWakeInput(durable);
-        message = input.text;
+        message = renderWake(durable);
         return requested.inboxId;
       });
       if (guidance) this.captainRows.add(id);
@@ -576,7 +570,7 @@ export class CrewSteer {
         this.core.options.inbox.markDelivered([id]);
         this.announceReach(taskId);
         // Handled when the turn it landed in ends: ack rides turnComplete.
-        const steered = this.steerIntoTurn(task, task.session, input, [id], liveImages)
+        const steered = this.steerIntoTurn(task, task.session, message, [id], liveImages)
           .then((): SteerDelivery => {
             this.recordSteer(taskId, message, source, "mid-turn", id);
             return "mid-turn";
@@ -684,25 +678,21 @@ export class CrewSteer {
   async steerIntoTurn(
     task: TaskRuntime,
     session: ModelSession,
-    text: string | SessionInput,
+    text: string,
     ids: number[],
     images?: TurnImage[],
   ): Promise<void> {
-    // What the session is handed is what its turn is matched by.
-    const input = typeof text === "string" ? { text } : text;
-    const words = input.text;
-    const undo = task.turn.carrySteer(ids, words);
+    const undo = task.turn.carrySteer(ids, text);
     const handed: UnreadSteer = {
-      sha: createHash("sha256").update(words).digest("hex"),
+      sha: createHash("sha256").update(text).digest("hex"),
       since: this.core.now(),
     };
     task.unreadSteers.push(handed);
     const order = laneOrder(ids);
     try {
-      if (input.browserSlots?.length) await session.steer(words, images, order, input.browserSlots);
-      else if (images) await session.steer(words, images, order);
-      else if (order) await session.steer(words, undefined, order);
-      else await session.steer(words);
+      if (images) await session.steer(text, images, order);
+      else if (order) await session.steer(text, undefined, order);
+      else await session.steer(text);
     } catch (caught) {
       undo();
       task.unreadSteers = task.unreadSteers.filter((steer) => steer !== handed);

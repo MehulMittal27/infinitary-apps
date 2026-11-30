@@ -46,10 +46,7 @@ export function recoverAtBoot(options: {
   enteredSafeMode: boolean;
   jobs: Pick<JobManager, "reportInterrupted">;
   tasks: Pick<TaskService, "get">;
-  /** The tasks whose browsers run on this computer, which the last run's end closed. */
-  localTaskIds: readonly string[];
   supervisor: Pick<CrewSupervisor, "reconcileCutOffs"> & {
-    cardActions: Pick<CrewSupervisor["cardActions"], "retireBrowserWakes">;
     watch: Pick<CrewWatch, "announceCarryOn" | "sweepInbox" | "reconcileIdle">;
   };
   inbox: Pick<InboxStore, "allFor" | "reassign">;
@@ -68,8 +65,6 @@ export function recoverAtBoot(options: {
     // nothing is owed.
     broadcastEvent(interruptedJobNote(interrupted, (id) => options.tasks.get(id)?.title));
   }
-  // Before any sweep claims them.
-  supervisor.cardActions.retireBrowserWakes(options.localTaskIds);
   // A cut-off that ended while the app was closed is heard first (its
   // `provider-back` makes the held lanes' rows due at once), so the boot
   // sweep delivers each lane's kept guidance as one turn.

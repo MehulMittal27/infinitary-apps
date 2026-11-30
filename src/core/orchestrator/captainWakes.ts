@@ -221,12 +221,6 @@ export type CaptainFacts =
        * "Waiting for a free browser").
        */
       kind: "browser-slot";
-      /** A slot is held for it from now; otherwise it only keeps its place. */
-      held: boolean;
-      /** The wake's own name, by which it is ended once its words no longer stand. */
-      offer: string;
-      /** The offer ended after a turn had taken it up, so what is delivered again says so instead. */
-      ended?: true;
     }
   | {
       /**
@@ -720,7 +714,7 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
     ].join("\n"),
   "browser-returned": (facts) => renderBrowserReturned(facts),
   "page-unanswered": (facts) => pageUnansweredWords(facts),
-  "browser-slot": (facts) => browserSlotWords(facts),
+  "browser-slot": () => browserSlotWords(),
   "answer-missing": (facts) => renderAnswerMissing(facts),
   "taken-back": (facts) => renderTakenBack(facts),
 };

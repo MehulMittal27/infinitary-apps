@@ -58,9 +58,11 @@ export function startTaskBrowsers(options: {
     // wake for that outage (docs/task-browser.md, "When nothing answers").
     onUnanswered: (taskId, unanswered) =>
       cardStack()?.cardActions.pageUnanswered(taskId, unanswered),
-    // A waiting task's turn for a browser is its crewmate's wake (docs/task-browser.md, "Waiting for a free browser").
-    onSlot: (taskId, slot) => cardStack()?.cardActions.browserSlot(taskId, slot),
-    onSlotEnded: (taskId, once) => cardStack()?.cardActions.browserSlotEnded(taskId, once),
+    // A free-browser notification uses the crewmate's durable inbox (docs/task-browser.md, "Waiting for a free browser").
+    onSlot: (taskId, slot, done) => {
+      done(cardStack()?.cardActions.browserSlot(taskId, slot) ?? false);
+      return false;
+    },
     // A stopped page is kept in its task's folder, so a restart can open it again.
     kept: keptPagesIn((taskId) => join(paths.crewmatesDir, taskId)),
     // A page's saved start, beside it, run when nothing answers there.
@@ -86,8 +88,7 @@ export function startTaskBrowsers(options: {
     onReturned: (taskId, returned) => cardStack()?.cardActions.browserReturned(taskId, returned),
     onUnanswered: (taskId, unanswered) =>
       cardStack()?.cardActions.pageUnanswered(taskId, unanswered),
-    onSlot: (taskId, slot) => cardStack()?.cardActions.browserSlot(taskId, slot),
-    onSlotEnded: (taskId, once) => cardStack()?.cardActions.browserSlotEnded(taskId, once),
+    onSlot: (taskId, slot) => cardStack()?.cardActions.browserSlot(taskId, slot) ?? false,
   });
   // A change takes effect at once in every open browser, here and on each computer that runs work.
   privateSites.onChange((sites) => {

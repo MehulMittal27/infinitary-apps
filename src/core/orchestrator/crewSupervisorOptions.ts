@@ -7,7 +7,6 @@ import type { FmEvent } from "@shared/events";
 import type { IntegrationApprovalChoice } from "@shared/integrations";
 import type { RepoView } from "@shared/repos";
 import type { ServedWakeOrigin } from "@shared/servedFrame";
-import type { SessionInput } from "@shared/sessionInput";
 import type {
   OfferedSignIn,
   TaskBrowserCommandResult,
@@ -721,8 +720,6 @@ export type CrewSupervisorOptions = {
      * "Starting a page again"): a build the host started lives through it.
      */
     turn?: (taskId: string, running: boolean) => void;
-    /** Input about to reach the task's model: a slot of this computer's offered in it is offered only while held. */
-    currentInput?: (taskId: string, input: SessionInput) => SessionInput;
     /** The task's browser shows a page this computer serves with no saved start for it. */
     unstarted?: (taskId: string) => boolean;
     /** The captain's click on a request card's saved sign-in. */
