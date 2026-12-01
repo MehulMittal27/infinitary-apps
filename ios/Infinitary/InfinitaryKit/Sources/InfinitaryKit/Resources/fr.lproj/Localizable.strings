@@ -406,6 +406,7 @@
 "cardAskNoticeNothingSeen" = "L’app n’a vu aucune carte ni réponse de votre second pour ce message.";
 "cardAskNoticeQuoteLabel" = "Votre message, %1$@";
 "cardAskNoticeTitle" = "Votre second a peut-être manqué votre message";
+"cardAskWaitsForBuild" = "Ne part qu’après votre choix sur la ligne Build du ticket #%1$@, qui est sur une autre carte.";
 "cardAskedAutomation" = "Lancé par une automatisation";
 "cardAskedChoseOn" = "Vous avez choisi sur « %1$@ »";
 "cardAskedFrom" = "De %1$@";
@@ -415,6 +416,8 @@
 "cardAskedYouAsked" = "Vous avez demandé";
 "cardAskedYouChose" = "Vous avez choisi";
 "cardAskedYouSaid" = "Vous avez dit";
+"cardAsksMoreHow" = "Ils apparaissent sur une carte à eux dès que vous répondez à celle-ci. Aucun n’est écarté avant que vous l’ayez vu.";
+"cardAsksMoreHowHeld" = "Ils apparaissent sur une carte à eux dès que vous répondez à celle-ci, sauf une écriture vers un ticket que vous marquez ici Ne pas classer, ou dont la ligne Build est sur cette carte quand vous appuyez sur Pas maintenant, qui n’est jamais envoyée.";
 "cardBodyDrawingsOff" = "Cette carte est trop grande pour exécuter ses dessins, ils sont donc désactivés. Ses mots et ses images figurent ci-dessous.";
 "cardBodyFailed" = "Trop de cartes avec des dessins sont ouvertes pour dessiner celle-ci.";
 "cardBodyFrameTitle" = "Corps de %1$@";
@@ -452,6 +455,7 @@
 "cardBrowserWord" = "Navigateur";
 "cardBuildRowChoice" = "Quand la démarrer";
 "cardBuildRowGoal" = "Objectif";
+"cardBuildRowHoldsLater" = "Ne pas classer ou Pas maintenant retient aussi les écritures vers ce ticket qui attendent sur d’autres cartes.";
 "cardBuildRowIssue" = "Ticket #%1$@";
 "cardBuildRowLater" = "Garder pour plus tard";
 "cardBuildRowPlan" = "Planifier d’abord";
@@ -1368,6 +1372,7 @@
 "integrationsAskStillChanges" = "Ajouter ou modifier quoi que ce soit dedans demande toujours.";
 "integrationsAskStillElse" = "Tout le reste demande toujours.";
 "integrationsAskStillRemovals" = "Supprimer quoi que ce soit dedans demande toujours.";
+"integrationsAskStillScreened" = "Avec Filtrer les demandes d’approbation activé, un modèle de décision peut aussi exécuter un ajout ou une modification dans un autre projet quand il appartient clairement à un travail que vous avez autorisé pour cette tâche.";
 "integrationsAskTask" = "Autoriser pour cette tâche";
 "integrationsAskTaskChanges" = "Tout ajout ou toute modification dans ce projet";
 "integrationsAskTaskExact" = "Le même type de requête à cette adresse";
@@ -3307,6 +3312,11 @@
 "settingsCostLimitSearchWords" = "limite de dépenses budget coût";
 "settingsCostLimitSwitchLabel" = "Demander avant qu’une tâche dépense davantage";
 "settingsCostLimitTitle" = "Demander avant qu’une tâche dépense plus de";
+"settingsDecisionUseInsideJobChoice" = "Seule une demande qui fait clairement partie de ce travail s’exécute sans votre réponse, une fois, et l’historique de la tâche la mentionne. Les suppressions, les réglages d’un projet et tout ce qui est incertain vous sont toujours demandés. Vous pouvez désactiver ceci à tout moment.";
+"settingsDecisionUseInsideJobCost" = "Pour chaque demande qui attendrait sinon votre réponse, au plus une courte question par travail que vous avez autorisé à cette tâche, le tout en 15 secondes. Si le modèle de décision choisi ne peut pas répondre, l’un de vos propres modèles peut répondre à sa place. Si vos propres modèles répondent, chaque question prend quelques secondes et un peu de l’allocation de votre forfait.";
+"settingsDecisionUseInsideJobName" = "Filtrer les demandes d’approbation";
+"settingsDecisionUseInsideJobReads" = "Quand une demande d’un équipier attendrait votre réponse, elle vérifie si la demande fait partie d’un travail que vous avez déjà autorisé pour cette tâche, et la laisse s’exécuter une fois si c’est clairement le cas. Elle lit ce travail ainsi que le projet et le chemin de la nouvelle demande.";
+"settingsDecisionUseInsideJobShared" = "Les lignes et la raison d’un travail que vous avez autorisé pour une tâche, ainsi que la méthode, le projet et le chemin de la nouvelle demande de cette tâche, vont au modèle qui répond aux décisions. La raison propre à la nouvelle demande, non.";
 "settingsDecisionUseKindReads" = "Chaque nouvelle tâche s’exécute sur un modèle adapté au travail, pour que les tâches simples consomment moins de l’allocation de votre forfait. Pour cela, elle lit le titre et l’objectif de la tâche, vos mots, son projet et le travail lié.";
 "settingsDecisionUseSavedResetName" = "Utiliser une réinitialisation enregistrée ou attendre";
 "settingsDecisionUseSavedResetReads" = "Quand du travail attend un compte Codex dont « Utiliser les réinitialisations enregistrées d’office » est activé, il compare l’utilisation d’une de ses réinitialisations enregistrées avec l’attente du renouvellement de l’allocation. Il lit le forfait du compte, ce qui reste de chaque allocation et quand elle se renouvelle, combien de réinitialisations enregistrées il détient et quel travail attend.";

@@ -670,6 +670,9 @@ An older build drops `pick` as an unknown field and reads the choice from the ca
 Always allow here's places live in their own file, `place-approvals.json`, beside `action-approvals.json` in the integrations folder (`docs/integrations.md`, "The rules"), so the older strict files keep their shape and no migration runs.
 An older build never reads that file: every call a place covers asks there again, and its Always allow keeps the whole action as it always did; back on this build, a place stands unless its rule, switch, connection or action changed meanwhile.
 An integration ask may carry an optional `always`, what its card's Always allow keeps, and a task's `integrationAllowances` and a place may carry `forge`, the place as typed facts for Settings' words; each rides the existing JSON.
+A task's `integrationAllowances` may also carry an optional `reason`, the crewmate's reason on the card the person said yes on, which only the inside-job question reads (`docs/integrations.md`, "Inside a job you allowed"); an allowance kept without it is never screened against, and an older build ignores the field.
+Its `card` names the approval card the person clicked, which several rows of a grouped or asked-ahead card share, and an optional `ask` names the row; an allowance kept before names the row in `card` alone, and an older build ignores `ask`.
+A task's delivery facts may carry `integrationDeclines`, one connection and action per entry the person turned down a crewmate's ask of, and a refused write ask's outcome may carry `declined`; a decision model never screens a declined connection and action on that task, a close drops the list, and an older build ignores both.
 An ask kept before `always` keeps the whole action's Always allow its card showed; an older build ignores the field, so its card for a removal kept by this build offers Always allow for the whole action, as every card there does.
 
 ## Asking ahead
@@ -696,3 +699,10 @@ The `decisions` settings row saves a provider's decision model as `{ kind: "prov
 A row saved as `{ kind: "openrouter", model }` reads as the provider `openrouter` with that model, and the next save writes the new shape; nothing asks the person for a step.
 An older build reads a provider pick as a row it cannot parse and answers with its default, the adapted model, leaving the row as it is until it saves the Decisions row itself.
 A view from before the change reads a Go pick as Auto and an OpenRouter pick in its old shape; a newer view on an older home writes the old shape.
+
+## A reword and a full approval card
+
+A reword keeps its ask's id and adds `revision` to the `ForgeWriteAsk` in a task's `writeAsks`, and an approval card's ninth ask waits there unpruned until its own card comes up (`docs/forge.md`, "A write that asks"); both ride the existing delivery JSON.
+A migration that changes nothing marks the boundary (`guardStableWriteAsks`), and an older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
+That build would otherwise send a reword from a card still showing its earlier words, and prune asks past eight that nobody answered.
+Removing the migration's history row undoes it; the older build then reads `revision` as an unknown field it drops, and the two risks above come back for any ask still waiting.

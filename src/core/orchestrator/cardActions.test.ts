@@ -307,7 +307,12 @@ describe("a crewmate's integration approval card (INF-2993)", () => {
     await endTurn(crewmate, taskId, "The proof pull request waits on the captain's click.");
     const prompts = crewmate.promptCalls.length;
 
-    expect(h.supervisor.cardActions.act("integration-ask-pulls", "task")).toEqual({});
+    expect(
+      h.supervisor.cardActions.act("integration-ask-pulls", "task", "chrome", undefined, {
+        id: "gesture-0001",
+        offerId: h.supervisor.cards.get("integration-ask-pulls")?.offerId,
+      }),
+    ).toEqual({});
     await tick();
     await tick();
 
@@ -391,7 +396,7 @@ describe("a crewmate's integration approval card (INF-2993)", () => {
     expect(ran(send)).toEqual(["pr-a once", "pr-c once"]);
     const left = h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "pr-b");
     expect(left?.sentAt).toBeDefined();
-    expect(left?.outcome).toEqual({ kind: "refused", why: NOT_ALLOWED_WHY });
+    expect(left?.outcome).toEqual({ kind: "refused", why: NOT_ALLOWED_WHY, declined: true });
     const heard = crewmate.promptCalls.slice(prompts);
     expect(heard).toHaveLength(1);
     const order = ["pr-a", "pr-b", "pr-c"].map((id) => heard[0]?.indexOf(`ask ${id}`) ?? -1);
@@ -418,13 +423,21 @@ describe("a crewmate's integration approval card (INF-2993)", () => {
     expect(h.supervisor.integrationAsks.askIntegration(taskId, later)).toBe(false);
     await endTurn(crewmate, taskId, "The proof pull request waits on the captain's click.");
 
-    expect(h.supervisor.cardActions.act("integration-ask-pr-b", "task")).toEqual({});
+    expect(
+      h.supervisor.cardActions.act("integration-ask-pr-b", "task", "chrome", undefined, {
+        id: "gesture-0001",
+        offerId: h.supervisor.cards.get("integration-ask-pr-b")?.offerId,
+      }),
+    ).toEqual({});
     await tick();
     await tick();
 
     expect(ran(send)).toEqual(["pr-b task"]);
     const kept = h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "pr-a");
-    expect(kept?.sentAt).toBeUndefined();
+    expect(kept?.outcome).toEqual({
+      kind: "refused",
+      why: "You withdrew the approval card this write waited on, so the app never sent it.",
+    });
   });
 
   // INF-6265 piece 1: the captain could not talk with the crewmate on the

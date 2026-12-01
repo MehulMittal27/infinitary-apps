@@ -406,6 +406,7 @@
 "cardAskNoticeNothingSeen" = "O app não viu nenhum cartão nem resposta do seu imediato para ela.";
 "cardAskNoticeQuoteLabel" = "Sua mensagem, %1$@";
 "cardAskNoticeTitle" = "Seu imediato pode ter deixado passar sua mensagem";
+"cardAskWaitsForBuild" = "Só sai depois que você escolher na linha de Build da issue #%1$@, que está em outro cartão.";
 "cardAskedAutomation" = "Executado por uma automação";
 "cardAskedChoseOn" = "Você escolheu em “%1$@”";
 "cardAskedFrom" = "De %1$@";
@@ -415,6 +416,8 @@
 "cardAskedYouAsked" = "Você pediu";
 "cardAskedYouChose" = "Você escolheu";
 "cardAskedYouSaid" = "Você disse";
+"cardAsksMoreHow" = "Elas aparecem em um cartão próprio assim que você responder a este. Nenhuma é descartada antes de você vê-la.";
+"cardAsksMoreHowHeld" = "Elas aparecem em um cartão próprio assim que você responder a este, exceto uma escrita para uma issue que você marcar aqui como Não registrar, ou cuja linha de Build está neste cartão quando você toca em Agora não, que nunca é enviada.";
 "cardBodyDrawingsOff" = "Este cartão é grande demais para executar seus desenhos, então eles estão desligados. As palavras e imagens dele estão abaixo.";
 "cardBodyFailed" = "Há cartões com desenhos demais abertos para desenhar este.";
 "cardBodyFrameTitle" = "Corpo de %1$@";
@@ -452,6 +455,7 @@
 "cardBrowserWord" = "Navegador";
 "cardBuildRowChoice" = "Quando começar";
 "cardBuildRowGoal" = "Objetivo";
+"cardBuildRowHoldsLater" = "Não registrar ou Agora não também segura as escritas para esta issue que esperam em outros cartões.";
 "cardBuildRowIssue" = "Issue #%1$@";
 "cardBuildRowLater" = "Guardar para depois";
 "cardBuildRowPlan" = "Planejar primeiro";
@@ -1368,6 +1372,7 @@
 "integrationsAskStillChanges" = "Adicionar ou alterar qualquer coisa nele ainda pede permissão.";
 "integrationsAskStillElse" = "Todo o resto ainda pede permissão.";
 "integrationsAskStillRemovals" = "Excluir qualquer coisa nele ainda pede permissão.";
+"integrationsAskStillScreened" = "Com Triar pedidos de aprovação ativado, um modelo de decisão também pode executar uma adição ou alteração em outro projeto quando ela claramente pertence a um trabalho que você permitiu para esta tarefa.";
 "integrationsAskTask" = "Permitir nesta tarefa";
 "integrationsAskTaskChanges" = "Qualquer adição ou alteração neste projeto";
 "integrationsAskTaskExact" = "O mesmo tipo de solicitação a este endereço";
@@ -3307,6 +3312,11 @@
 "settingsCostLimitSearchWords" = "limite de gastos orçamento custo";
 "settingsCostLimitSwitchLabel" = "Perguntar antes que uma tarefa gaste mais";
 "settingsCostLimitTitle" = "Perguntar antes que uma tarefa gaste mais de";
+"settingsDecisionUseInsideJobChoice" = "Só uma solicitação que claramente pertence a esse trabalho roda sem sua resposta, uma vez, e o registro da tarefa a cita. Remoções, configurações de um projeto e tudo o que for incerto continuam perguntando a você. Você pode desligar isso a qualquer momento.";
+"settingsDecisionUseInsideJobCost" = "Para cada solicitação que de outro modo esperaria sua resposta, no máximo uma pergunta curta para cada trabalho que você permitiu a essa tarefa, tudo em até 15 segundos. Se o modelo de decisões escolhido não conseguir responder, um dos seus próprios modelos pode responder no lugar. Com seus próprios modelos respondendo, cada pergunta leva alguns segundos e um pouco da franquia do seu plano.";
+"settingsDecisionUseInsideJobName" = "Triar pedidos de aprovação";
+"settingsDecisionUseInsideJobReads" = "Quando uma solicitação de um tripulante ficaria esperando sua resposta, verifica se ela pertence a um trabalho que você já permitiu para essa tarefa e a deixa rodar uma vez se claramente pertencer. Lê esse trabalho e o projeto e o caminho da nova solicitação.";
+"settingsDecisionUseInsideJobShared" = "As linhas e o motivo de um trabalho que você permitiu para uma tarefa, e o método, o projeto e o caminho da nova solicitação dessa tarefa, vão para o modelo que responde às decisões. O motivo da própria nova solicitação, não.";
 "settingsDecisionUseKindReads" = "Cada tarefa nova roda em um modelo adequado ao trabalho, então tarefas simples gastam menos da franquia do seu plano. Para isso, lê o título e o objetivo da tarefa, suas palavras, o projeto dela e o trabalho relacionado.";
 "settingsDecisionUseSavedResetName" = "Usar uma redefinição salva ou esperar";
 "settingsDecisionUseSavedResetReads" = "Quando há trabalho esperando uma conta do Codex com “Usar redefinições salvas por conta própria” ligado, ele pesa usar uma das redefinições salvas contra esperar a franquia se renovar. Ele lê o plano da conta, quanto resta de cada franquia e quando ela se renova, quantas redefinições salvas a conta tem e qual trabalho espera.";

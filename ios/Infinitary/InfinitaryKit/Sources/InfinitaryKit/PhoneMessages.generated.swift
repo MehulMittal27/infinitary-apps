@@ -430,6 +430,7 @@ public enum PhoneMessages {
     public static func `cardAskNoticeNothingSeen`() -> String { PhoneWords.format("cardAskNoticeNothingSeen", []) }
     public static func `cardAskNoticeQuoteLabel`(`time`: String) -> String { PhoneWords.format("cardAskNoticeQuoteLabel", [`time`]) }
     public static func `cardAskNoticeTitle`() -> String { PhoneWords.format("cardAskNoticeTitle", []) }
+    public static func `cardAskWaitsForBuild`(`number`: String) -> String { PhoneWords.format("cardAskWaitsForBuild", [`number`]) }
     public static func `cardAskedAutomation`() -> String { PhoneWords.format("cardAskedAutomation", []) }
     public static func `cardAskedChoseOn`(`card`: String) -> String { PhoneWords.format("cardAskedChoseOn", [`card`]) }
     public static func `cardAskedFrom`(`key`: String) -> String { PhoneWords.format("cardAskedFrom", [`key`]) }
@@ -440,6 +441,9 @@ public enum PhoneMessages {
     public static func `cardAskedYouAsked`() -> String { PhoneWords.format("cardAskedYouAsked", []) }
     public static func `cardAskedYouChose`() -> String { PhoneWords.format("cardAskedYouChose", []) }
     public static func `cardAskedYouSaid`() -> String { PhoneWords.format("cardAskedYouSaid", []) }
+    public static func `cardAsksMoreHow`() -> String { PhoneWords.format("cardAsksMoreHow", []) }
+    public static func `cardAsksMoreHowHeld`() -> String { PhoneWords.format("cardAsksMoreHowHeld", []) }
+    public static func `cardAsksMoreWaiting`(`count`: Int) -> String { PhoneWords.format("cardAsksMoreWaiting", [`count`]) }
     public static func `cardBodyDrawingsOff`() -> String { PhoneWords.format("cardBodyDrawingsOff", []) }
     public static func `cardBodyFailed`() -> String { PhoneWords.format("cardBodyFailed", []) }
     public static func `cardBodyFrameTitle`(`title`: String) -> String { PhoneWords.format("cardBodyFrameTitle", [`title`]) }
@@ -477,6 +481,7 @@ public enum PhoneMessages {
     public static func `cardBrowserWord`() -> String { PhoneWords.format("cardBrowserWord", []) }
     public static func `cardBuildRowChoice`() -> String { PhoneWords.format("cardBuildRowChoice", []) }
     public static func `cardBuildRowGoal`() -> String { PhoneWords.format("cardBuildRowGoal", []) }
+    public static func `cardBuildRowHoldsLater`() -> String { PhoneWords.format("cardBuildRowHoldsLater", []) }
     public static func `cardBuildRowIssue`(`number`: String) -> String { PhoneWords.format("cardBuildRowIssue", [`number`]) }
     public static func `cardBuildRowLater`() -> String { PhoneWords.format("cardBuildRowLater", []) }
     public static func `cardBuildRowPlan`() -> String { PhoneWords.format("cardBuildRowPlan", []) }
@@ -1428,6 +1433,7 @@ public enum PhoneMessages {
     public static func `integrationsAskStillChanges`() -> String { PhoneWords.format("integrationsAskStillChanges", []) }
     public static func `integrationsAskStillElse`() -> String { PhoneWords.format("integrationsAskStillElse", []) }
     public static func `integrationsAskStillRemovals`() -> String { PhoneWords.format("integrationsAskStillRemovals", []) }
+    public static func `integrationsAskStillScreened`() -> String { PhoneWords.format("integrationsAskStillScreened", []) }
     public static func `integrationsAskTask`() -> String { PhoneWords.format("integrationsAskTask", []) }
     public static func `integrationsAskTaskChanges`() -> String { PhoneWords.format("integrationsAskTaskChanges", []) }
     public static func `integrationsAskTaskExact`() -> String { PhoneWords.format("integrationsAskTaskExact", []) }
@@ -3460,6 +3466,11 @@ public enum PhoneMessages {
     public static func `settingsCostLimitSearchWords`() -> String { PhoneWords.format("settingsCostLimitSearchWords", []) }
     public static func `settingsCostLimitSwitchLabel`() -> String { PhoneWords.format("settingsCostLimitSwitchLabel", []) }
     public static func `settingsCostLimitTitle`() -> String { PhoneWords.format("settingsCostLimitTitle", []) }
+    public static func `settingsDecisionUseInsideJobChoice`() -> String { PhoneWords.format("settingsDecisionUseInsideJobChoice", []) }
+    public static func `settingsDecisionUseInsideJobCost`() -> String { PhoneWords.format("settingsDecisionUseInsideJobCost", []) }
+    public static func `settingsDecisionUseInsideJobName`() -> String { PhoneWords.format("settingsDecisionUseInsideJobName", []) }
+    public static func `settingsDecisionUseInsideJobReads`() -> String { PhoneWords.format("settingsDecisionUseInsideJobReads", []) }
+    public static func `settingsDecisionUseInsideJobShared`() -> String { PhoneWords.format("settingsDecisionUseInsideJobShared", []) }
     public static func `settingsDecisionUseKindReads`() -> String { PhoneWords.format("settingsDecisionUseKindReads", []) }
     public static func `settingsDecisionUseSavedResetName`() -> String { PhoneWords.format("settingsDecisionUseSavedResetName", []) }
     public static func `settingsDecisionUseSavedResetReads`() -> String { PhoneWords.format("settingsDecisionUseSavedResetReads", []) }
@@ -5654,6 +5665,7 @@ extension PhoneWords {
         "cardAskNoticeNothingSeen": [],
         "cardAskNoticeQuoteLabel": ["time"],
         "cardAskNoticeTitle": [],
+        "cardAskWaitsForBuild": ["number"],
         "cardAskedAutomation": [],
         "cardAskedChoseOn": ["card"],
         "cardAskedFrom": ["key"],
@@ -5664,6 +5676,9 @@ extension PhoneWords {
         "cardAskedYouAsked": [],
         "cardAskedYouChose": [],
         "cardAskedYouSaid": [],
+        "cardAsksMoreHow": [],
+        "cardAsksMoreHowHeld": [],
+        "cardAsksMoreWaiting": ["count"],
         "cardBodyDrawingsOff": [],
         "cardBodyFailed": [],
         "cardBodyFrameTitle": ["title"],
@@ -5701,6 +5716,7 @@ extension PhoneWords {
         "cardBrowserWord": [],
         "cardBuildRowChoice": [],
         "cardBuildRowGoal": [],
+        "cardBuildRowHoldsLater": [],
         "cardBuildRowIssue": ["number"],
         "cardBuildRowLater": [],
         "cardBuildRowPlan": [],
@@ -6652,6 +6668,7 @@ extension PhoneWords {
         "integrationsAskStillChanges": [],
         "integrationsAskStillElse": [],
         "integrationsAskStillRemovals": [],
+        "integrationsAskStillScreened": [],
         "integrationsAskTask": [],
         "integrationsAskTaskChanges": [],
         "integrationsAskTaskExact": [],
@@ -8684,6 +8701,11 @@ extension PhoneWords {
         "settingsCostLimitSearchWords": [],
         "settingsCostLimitSwitchLabel": [],
         "settingsCostLimitTitle": [],
+        "settingsDecisionUseInsideJobChoice": [],
+        "settingsDecisionUseInsideJobCost": [],
+        "settingsDecisionUseInsideJobName": [],
+        "settingsDecisionUseInsideJobReads": [],
+        "settingsDecisionUseInsideJobShared": [],
         "settingsDecisionUseKindReads": [],
         "settingsDecisionUseSavedResetName": [],
         "settingsDecisionUseSavedResetReads": [],
@@ -10471,6 +10493,7 @@ extension PhoneWords {
         "cardAnswersDefaults": "count",
         "cardAnswersToAnswer": "count",
         "cardAskedThrough": "count",
+        "cardAsksMoreWaiting": "count",
         "cardCarriedNotes": "count",
         "cardCarriedPictures": "count",
         "cardCarriedWithChoice": "count",

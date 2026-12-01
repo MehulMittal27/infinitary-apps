@@ -406,6 +406,7 @@
 "cardAskNoticeNothingSeen" = "应用没有看到你的大副为它发出的卡片或回复。";
 "cardAskNoticeQuoteLabel" = "你的消息，%1$@";
 "cardAskNoticeTitle" = "你的大副可能漏看了你的消息";
+"cardAskWaitsForBuild" = "只有在你为议题 #%1$@ 的 Build 行做出选择后才会发出，该行在另一张卡片上。";
 "cardAskedAutomation" = "由自动化运行";
 "cardAskedChoseOn" = "你在“%1$@”上选择了";
 "cardAskedFrom" = "来自 %1$@";
@@ -415,6 +416,8 @@
 "cardAskedYouAsked" = "你问了";
 "cardAskedYouChose" = "你选择了";
 "cardAskedYouSaid" = "你说了";
+"cardAsksMoreHow" = "你回答这张卡片后，它们会出现在一张单独的卡片上。在你看到之前，不会丢弃任何一个。";
+"cardAsksMoreHowHeld" = "你回答这张卡片后，它们会出现在一张单独的卡片上；写给你在这里标记为不放入的议题的写入除外，你按暂不时，写给这张卡片上有 Build 行的议题的写入也除外，它们永远不会发出。";
 "cardBodyDrawingsOff" = "这张卡片太大，无法运行其中的绘图，所以绘图已关闭。它的文字和图片在下方。";
 "cardBodyFailed" = "打开的带绘图卡片太多，无法绘制这张卡片。";
 "cardBodyFrameTitle" = "%1$@ 正文";
@@ -452,6 +455,7 @@
 "cardBrowserWord" = "浏览器";
 "cardBuildRowChoice" = "何时开始";
 "cardBuildRowGoal" = "目标";
+"cardBuildRowHoldsLater" = "不放入或暂不也会扣下这个议题在其他卡片上等待的写入。";
 "cardBuildRowIssue" = "议题 #%1$@";
 "cardBuildRowLater" = "留待以后";
 "cardBuildRowPlan" = "先规划";
@@ -1368,6 +1372,7 @@
 "integrationsAskStillChanges" = "在其中添加或更改任何内容仍会询问。";
 "integrationsAskStillElse" = "其他一切仍会询问。";
 "integrationsAskStillRemovals" = "删除其中任何内容仍会询问。";
+"integrationsAskStillScreened" = "开启筛查批准请求后，如果另一个项目中的添加或更改明显属于你为此任务允许的工作，决策模型也可能运行它。";
 "integrationsAskTask" = "在此任务中允许";
 "integrationsAskTaskChanges" = "此项目中的任何添加或更改";
 "integrationsAskTaskExact" = "对此地址的同类请求";
@@ -3307,6 +3312,11 @@
 "settingsCostLimitSearchWords" = "支出限额 预算 费用";
 "settingsCostLimitSwitchLabel" = "任务花费更多前先询问";
 "settingsCostLimitTitle" = "任务花费超过此金额前先询问";
+"settingsDecisionUseInsideJobChoice" = "只有明确属于那项工作的请求才会不经你答复运行一次，并记在任务记录里。删除、项目设置以及任何不确定的请求仍会问你。你可以随时关闭。";
+"settingsDecisionUseInsideJobCost" = "每个原本要等你答复的请求，会就你允许该任务的每项工作最多问一个简短问题，总共不超过 15 秒。若所选的决策模型无法回答，可能改由你自己的某个模型回答。由你自己的模型回答时，每个问题需要几秒钟和少量套餐额度。";
+"settingsDecisionUseInsideJobName" = "筛查批准请求";
+"settingsDecisionUseInsideJobReads" = "当船员的请求需要等你答复时，它会先检查这个请求是否属于你已允许该任务做的工作，明确属于时就让它运行一次。它会读取那项工作，以及新请求的项目和路径。";
+"settingsDecisionUseInsideJobShared" = "你允许某个任务做的工作的各行和理由，以及该任务新请求的方法、项目和路径，会发送给回答判断的模型。新请求自己的理由不会发送。";
 "settingsDecisionUseKindReads" = "每个新任务都会用适合这项工作的模型来运行，简单的任务因此更省你的套餐额度。它会读取任务的标题、目标和你的原话，以及所属项目和相关工作。";
 "settingsDecisionUseSavedResetName" = "使用已保存的重置还是等待";
 "settingsDecisionUseSavedResetReads" = "当工作在等待一个开启了“自动使用已保存的重置”的 Codex 账户时，它权衡是使用一次已保存的重置，还是等待额度恢复。它读取该账户的套餐、每项额度的剩余量和恢复时间、持有的已保存的重置次数，以及等待中的工作。";

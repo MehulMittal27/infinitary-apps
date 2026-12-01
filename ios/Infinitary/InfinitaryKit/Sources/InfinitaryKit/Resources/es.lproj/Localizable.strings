@@ -406,6 +406,7 @@
 "cardAskNoticeNothingSeen" = "La app no vio ninguna tarjeta ni respuesta de tu primer oficial para él.";
 "cardAskNoticeQuoteLabel" = "Tu mensaje, %1$@";
 "cardAskNoticeTitle" = "Puede que tu primer oficial no haya visto tu mensaje";
+"cardAskWaitsForBuild" = "Solo sale después de que elijas en la fila de Build de la incidencia #%1$@, que está en otra tarjeta.";
 "cardAskedAutomation" = "Ejecutado por una automatización";
 "cardAskedChoseOn" = "Elegiste en «%1$@»";
 "cardAskedFrom" = "De %1$@";
@@ -415,6 +416,8 @@
 "cardAskedYouAsked" = "Preguntaste";
 "cardAskedYouChose" = "Elegiste";
 "cardAskedYouSaid" = "Dijiste";
+"cardAsksMoreHow" = "Aparecen en una tarjeta propia en cuanto respondas esta. Ninguna se descarta antes de que la veas.";
+"cardAsksMoreHowHeld" = "Aparecen en una tarjeta propia en cuanto respondas esta, salvo una escritura a una incidencia que marques aquí como No anotar, o cuya fila de Build está en esta tarjeta cuando pulses Ahora no, que nunca se envía.";
 "cardBodyDrawingsOff" = "Esta tarjeta es demasiado grande para ejecutar sus dibujos, así que están desactivados. Sus palabras e imágenes están abajo.";
 "cardBodyFailed" = "Hay demasiadas tarjetas con dibujos abiertas para dibujar esta.";
 "cardBodyFrameTitle" = "Cuerpo de %1$@";
@@ -452,6 +455,7 @@
 "cardBrowserWord" = "Navegador";
 "cardBuildRowChoice" = "Cuándo empezarla";
 "cardBuildRowGoal" = "Objetivo";
+"cardBuildRowHoldsLater" = "No anotar o Ahora no también retiene las escrituras a esta incidencia que esperan en otras tarjetas.";
 "cardBuildRowIssue" = "Incidencia #%1$@";
 "cardBuildRowLater" = "Guardar para después";
 "cardBuildRowPlan" = "Planificar primero";
@@ -1368,6 +1372,7 @@
 "integrationsAskStillChanges" = "Añadir o cambiar cualquier cosa en él sigue preguntando.";
 "integrationsAskStillElse" = "Todo lo demás sigue preguntando.";
 "integrationsAskStillRemovals" = "Eliminar cualquier cosa en él sigue preguntando.";
+"integrationsAskStillScreened" = "Con Revisar solicitudes de aprobación activado, un modelo de decisión también puede ejecutar una adición o un cambio en otro proyecto cuando pertenece claramente a un trabajo que permitiste a esta tarea.";
 "integrationsAskTask" = "Permitir para esta tarea";
 "integrationsAskTaskChanges" = "Cualquier adición o cambio en este proyecto";
 "integrationsAskTaskExact" = "El mismo tipo de solicitud a esta dirección";
@@ -3307,6 +3312,11 @@
 "settingsCostLimitSearchWords" = "límite de gasto presupuesto coste";
 "settingsCostLimitSwitchLabel" = "Preguntar antes de que una tarea gaste más";
 "settingsCostLimitTitle" = "Preguntar antes de que una tarea gaste más de";
+"settingsDecisionUseInsideJobChoice" = "Solo una solicitud que claramente pertenece a ese trabajo se ejecuta sin tu respuesta, una vez, y el registro de la tarea la nombra. Las eliminaciones, los ajustes de un proyecto y todo lo dudoso te siguen preguntando. Puedes desactivarlo en cualquier momento.";
+"settingsDecisionUseInsideJobCost" = "Por cada solicitud que de otro modo esperaría tu respuesta, como mucho una pregunta breve por cada trabajo que permitiste a esa tarea, todas en 15 segundos. Si el modelo de decisiones elegido no puede responder, puede responder en su lugar uno de tus propios modelos. Si responden tus propios modelos, cada pregunta tarda unos segundos y gasta un poco de la asignación de tu plan.";
+"settingsDecisionUseInsideJobName" = "Revisar solicitudes de aprobación";
+"settingsDecisionUseInsideJobReads" = "Cuando una solicitud de un tripulante quedaría esperando tu respuesta, comprueba si pertenece a un trabajo que ya permitiste a esa tarea y la deja ejecutarse una vez si claramente pertenece. Lee ese trabajo y el proyecto y la ruta de la nueva solicitud.";
+"settingsDecisionUseInsideJobShared" = "Las líneas y el motivo de un trabajo que permitiste a una tarea, y el método, el proyecto y la ruta de la nueva solicitud de esa tarea, van al modelo que responde las decisiones. El motivo propio de la nueva solicitud no.";
 "settingsDecisionUseKindReads" = "Cada tarea nueva se ejecuta con un modelo adecuado al trabajo, así que las tareas sencillas gastan menos de la asignación de tu plan. Para ello, lee el título y el objetivo de la tarea, tus palabras, su proyecto y el trabajo relacionado.";
 "settingsDecisionUseSavedResetName" = "Usar un restablecimiento guardado o esperar";
 "settingsDecisionUseSavedResetReads" = "Cuando hay trabajo esperando una cuenta de Codex con «Usar restablecimientos guardados por sí solo» activado, sopesa usar uno de sus restablecimientos guardados frente a esperar a que se renueve la asignación. Lee el plan de la cuenta, cuánto queda de cada asignación y cuándo se renueva, cuántos restablecimientos guardados tiene y qué trabajo espera.";

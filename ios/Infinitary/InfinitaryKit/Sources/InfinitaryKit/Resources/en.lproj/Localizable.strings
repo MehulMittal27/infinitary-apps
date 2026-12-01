@@ -406,6 +406,7 @@
 "cardAskNoticeNothingSeen" = "The app saw no card or reply from your first mate for it.";
 "cardAskNoticeQuoteLabel" = "Your message, %1$@";
 "cardAskNoticeTitle" = "Your first mate may have missed your message";
+"cardAskWaitsForBuild" = "Goes out only after you pick for issue #%1$@'s Build row, which is on another card.";
 "cardAskedAutomation" = "Run by an automation";
 "cardAskedChoseOn" = "You chose on “%1$@”";
 "cardAskedFrom" = "From %1$@";
@@ -415,6 +416,8 @@
 "cardAskedYouAsked" = "You asked";
 "cardAskedYouChose" = "You chose";
 "cardAskedYouSaid" = "You said";
+"cardAsksMoreHow" = "They come up on a card of their own once you answer this one. None is dropped before you see it.";
+"cardAsksMoreHowHeld" = "They come up on a card of their own once you answer this one, except a write to an issue you mark Don't file here, or whose Build row this card holds when you press Not now, which is never sent.";
 "cardBodyDrawingsOff" = "This card is too large to run its drawings, so they are off. Its words and pictures are below.";
 "cardBodyFailed" = "Too many cards with drawings are open to draw this one.";
 "cardBodyFrameTitle" = "%1$@ body";
@@ -452,6 +455,7 @@
 "cardBrowserWord" = "Browser";
 "cardBuildRowChoice" = "When to start it";
 "cardBuildRowGoal" = "Goal";
+"cardBuildRowHoldsLater" = "Don't file or Not now also holds back this issue's writes waiting on other cards.";
 "cardBuildRowIssue" = "Issue #%1$@";
 "cardBuildRowLater" = "Keep for later";
 "cardBuildRowPlan" = "Plan first";
@@ -1368,6 +1372,7 @@
 "integrationsAskStillChanges" = "Adding or changing anything in it still asks.";
 "integrationsAskStillElse" = "Anything else still asks.";
 "integrationsAskStillRemovals" = "Deleting anything in it still asks.";
+"integrationsAskStillScreened" = "With Screen approval requests on, a decision model may also run an add or change in another project when it plainly belongs to a job you allowed this task.";
 "integrationsAskTask" = "Allow for this task";
 "integrationsAskTaskChanges" = "Any add or change in this project";
 "integrationsAskTaskExact" = "The same kind of request to this address";
@@ -3307,6 +3312,11 @@
 "settingsCostLimitSearchWords" = "spending limit budget cost cap";
 "settingsCostLimitSwitchLabel" = "Ask before a task spends more";
 "settingsCostLimitTitle" = "Ask before a task spends more than";
+"settingsDecisionUseInsideJobChoice" = "Only a request that plainly belongs to that job runs without your answer, once, and the task's record names it. Removals, a project's settings and anything unsure still ask you. Turn this off at any time.";
+"settingsDecisionUseInsideJobCost" = "For each request that would otherwise wait for your answer, up to one short question for each job you allowed that task, all within 15 seconds. If the chosen decision model cannot answer, one of your own models may answer instead. With your own models answering, each question takes a few seconds and a little of your plan's allowance.";
+"settingsDecisionUseInsideJobName" = "Screen approval requests";
+"settingsDecisionUseInsideJobReads" = "When a crewmate's request would wait for your answer, it checks whether the request belongs to a job you already allowed that task, and lets it run once if it plainly does. It reads that job and the new request's project and path.";
+"settingsDecisionUseInsideJobShared" = "The lines and reason of a job you allowed a task, and the method, project and path of that task's new request, go to the model answering decisions. The new request's own reason does not.";
 "settingsDecisionUseKindReads" = "Each new task runs on a model that fits the work, so easy tasks spend less of your plan's allowance. It reads the task's title, goal and your words, its project and related work.";
 "settingsDecisionUseSavedResetName" = "Use a saved reset or wait";
 "settingsDecisionUseSavedResetReads" = "When work waits on a Codex account whose Use saved resets on their own is on, it weighs using one of its saved resets against waiting for the allowance to refill. It reads the account's plan, how much of each allowance is left and when it refills, how many saved resets it holds, and which work waits.";

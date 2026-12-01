@@ -406,6 +406,7 @@
 "cardAskNoticeNothingSeen" = "Die App hat dafür keine Karte und keine Antwort deines ersten Offiziers gesehen.";
 "cardAskNoticeQuoteLabel" = "Deine Nachricht, %1$@";
 "cardAskNoticeTitle" = "Dein erster Offizier hat deine Nachricht vielleicht übersehen";
+"cardAskWaitsForBuild" = "Geht erst raus, nachdem du in der Build-Zeile von Issue #%1$@ gewählt hast, die auf einer anderen Karte steht.";
 "cardAskedAutomation" = "Von einer Automatisierung ausgelöst";
 "cardAskedChoseOn" = "Du hast auf „%1$@“ gewählt";
 "cardAskedFrom" = "Von %1$@";
@@ -415,6 +416,8 @@
 "cardAskedYouAsked" = "Du hast gefragt";
 "cardAskedYouChose" = "Du hast gewählt";
 "cardAskedYouSaid" = "Du hast gesagt";
+"cardAsksMoreHow" = "Sie erscheinen auf einer eigenen Karte, sobald du diese beantwortest. Keiner wird verworfen, bevor du ihn siehst.";
+"cardAsksMoreHowHeld" = "Sie erscheinen auf einer eigenen Karte, sobald du diese beantwortest, außer einem Schreibzugriff auf ein Issue, das du hier auf Nicht ablegen setzt oder dessen Build-Zeile auf dieser Karte steht, wenn du Nicht jetzt drückst; der wird nie gesendet.";
 "cardBodyDrawingsOff" = "Diese Karte ist zu groß, um ihre Zeichnungen auszuführen, deshalb sind sie aus. Ihre Wörter und Bilder stehen unten.";
 "cardBodyFailed" = "Es sind zu viele Karten mit Zeichnungen offen, um diese zu zeichnen.";
 "cardBodyFrameTitle" = "Inhalt von %1$@";
@@ -452,6 +455,7 @@
 "cardBrowserWord" = "Browser";
 "cardBuildRowChoice" = "Wann starten";
 "cardBuildRowGoal" = "Ziel";
+"cardBuildRowHoldsLater" = "Nicht ablegen oder Nicht jetzt hält auch die Schreibzugriffe auf dieses Issue zurück, die auf anderen Karten warten.";
 "cardBuildRowIssue" = "Issue #%1$@";
 "cardBuildRowLater" = "Für später behalten";
 "cardBuildRowPlan" = "Zuerst planen";
@@ -1368,6 +1372,7 @@
 "integrationsAskStillChanges" = "Darin etwas hinzuzufügen oder zu ändern, fragt weiterhin.";
 "integrationsAskStillElse" = "Alles andere fragt weiterhin.";
 "integrationsAskStillRemovals" = "Etwas darin zu löschen, fragt weiterhin.";
+"integrationsAskStillScreened" = "Ist Freigabeanfragen prüfen eingeschaltet, darf ein Entscheidungsmodell auch ein Hinzufügen oder Ändern in einem anderen Projekt ausführen, wenn es eindeutig zu einem Auftrag gehört, den du dieser Aufgabe erlaubt hast.";
 "integrationsAskTask" = "Für diese Aufgabe erlauben";
 "integrationsAskTaskChanges" = "Jedes Hinzufügen oder Ändern in diesem Projekt";
 "integrationsAskTaskExact" = "Dieselbe Art von Anfrage an diese Adresse";
@@ -3307,6 +3312,11 @@
 "settingsCostLimitSearchWords" = "Ausgabenlimit Budget Kostenobergrenze";
 "settingsCostLimitSwitchLabel" = "Fragen, bevor eine Aufgabe mehr ausgibt";
 "settingsCostLimitTitle" = "Fragen, bevor eine Aufgabe mehr ausgibt als";
+"settingsDecisionUseInsideJobChoice" = "Nur eine Anfrage, die eindeutig zu diesem Auftrag gehört, läuft ohne deine Antwort, einmal, und das Protokoll der Aufgabe nennt sie. Löschungen, die Einstellungen eines Projekts und alles Unsichere fragen dich weiterhin. Du kannst das jederzeit ausschalten.";
+"settingsDecisionUseInsideJobCost" = "Für jede Anfrage, die sonst auf deine Antwort warten würde, höchstens eine kurze Frage pro Auftrag, den du dieser Aufgabe erlaubt hast, alle zusammen innerhalb von 15 Sekunden. Kann das gewählte Entscheidungsmodell nicht antworten, antwortet stattdessen vielleicht eines deiner eigenen Modelle. Wenn deine eigenen Modelle antworten, dauert jede Frage ein paar Sekunden und kostet etwas vom Kontingent deines Tarifs.";
+"settingsDecisionUseInsideJobName" = "Freigabeanfragen prüfen";
+"settingsDecisionUseInsideJobReads" = "Wenn eine Anfrage eines Crewmitglieds auf deine Antwort warten würde, prüft es, ob sie zu einem Auftrag gehört, den du dieser Aufgabe schon erlaubt hast, und lässt sie einmal laufen, wenn das eindeutig so ist. Gelesen werden dieser Auftrag sowie Projekt und Pfad der neuen Anfrage.";
+"settingsDecisionUseInsideJobShared" = "Die Zeilen und der Grund eines Auftrags, den du einer Aufgabe erlaubt hast, sowie Methode, Projekt und Pfad der neuen Anfrage dieser Aufgabe gehen an das Modell, das Entscheidungen beantwortet. Der eigene Grund der neuen Anfrage nicht.";
 "settingsDecisionUseKindReads" = "Jede neue Aufgabe läuft auf einem Modell, das zur Arbeit passt, damit einfache Aufgaben weniger vom Kontingent deines Tarifs verbrauchen. Gelesen werden Titel und Ziel der Aufgabe, deine Worte, ihr Projekt und verwandte Arbeit.";
 "settingsDecisionUseSavedResetName" = "Gespeicherten Reset einlösen oder warten";
 "settingsDecisionUseSavedResetReads" = "Wenn Arbeit auf ein Codex-Konto wartet, bei dem „Gespeicherte Resets selbst einlösen“ an ist, wägt es ab, ob ein gespeicherter Reset eingelöst oder auf das Auffüllen des Kontingents gewartet wird. Es liest den Plan des Kontos, wie viel von jedem Kontingent übrig ist und wann es sich auffüllt, wie viele gespeicherte Resets es hat und welche Arbeit wartet.";
