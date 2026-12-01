@@ -10,6 +10,7 @@ import {
 } from "@shared/workBrowsers";
 import { AxiChannel, type TaskShell } from "../axi/channel";
 import type { GuardLookup } from "../browser/connectionGuard";
+import { TASK_BROWSER_COMMAND_MS } from "../browser/crewmateCommands";
 import { keptPagesIn } from "../browser/keptPages";
 import { PageStarts } from "../browser/pageStarts";
 import { type BrowserFrameSink, type CrewmateBrowser, TaskBrowsers } from "../browser/taskBrowsers";
@@ -168,18 +169,21 @@ export class ComputerBrowsers {
       slotWakes: () => this.takesSlotWakes(),
       slotQueued: async (task, once) => {
         if (!this.takesSlotWakes()) return false;
+        const read = new AbortController();
+        const timer = setTimeout(() => read.abort(), TASK_BROWSER_COMMAND_MS);
         try {
           const answer = await options.ask(
             "inf:work:browser-slot-queued",
             [{ task, once }],
-            undefined,
+            read.signal,
             () => this.browsers.isWaiting(task, once) && this.takesSlotWakes(),
           );
           return workRequests["inf:work:browser-slot-queued"].response.parse(answer).queued;
-        } catch (error) {
-          // A read canceled before sending cannot confirm delivery or retire the saved place.
-          if (error instanceof WorkRequestAbortedError && !error.everSent) return false;
-          throw error;
+        } catch {
+          // A missing answer, including an incompatible welcome, proves no inbox commit.
+          return false;
+        } finally {
+          clearTimeout(timer);
         }
       },
       // A stopped page is kept in its task's folder here, beside its stops.

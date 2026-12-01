@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { harness } from "../../../tests/helpers/taskBrowserStandIn";
+import { flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
 import { keptPagesIn } from "./keptPages";
 
 // docs/task-browser.md: FIFO notifications do not reserve browser capacity.
@@ -120,6 +120,7 @@ describe("the notification-only browser wait list (docs/task-browser.md)", () =>
     h.browsers.closeAll();
     const restarted = harness({ keptPages: kept, session: "run-2" });
     restarted.browsers.resumeWaiting(["t9", "t7", "t5", "t8", "t6"]);
+    await flush();
     expect(woken(restarted)).toEqual(["t5", "t6", "t7", "t8", "t9"]);
     restarted.browsers.resumeWaiting(["t5", "t6", "t7", "t8", "t9"]);
     expect(restarted.slots).toHaveLength(5);

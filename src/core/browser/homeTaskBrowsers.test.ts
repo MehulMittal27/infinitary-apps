@@ -1,9 +1,12 @@
+import { join } from "node:path";
 import { canOpenAgain } from "@shared/taskBrowser";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { flush, harness } from "../../../tests/helpers/taskBrowserStandIn";
 import type { AxiChannel } from "../axi/channel";
 import type { TaskRecord } from "../storage/taskRecordTypes";
+import { seedTask } from "../tasks/seedTask";
 import type { TaskChange } from "../tasks/taskWriter";
 import { openTaskChannel } from "./homeTaskBrowsers";
 import { TASK_BROWSER_IDLE_MS } from "./taskBrowsers";
@@ -89,6 +92,102 @@ const serve = async (folder: string) => ({
 const PAGE = { folder: "/project", path: "index.html" };
 
 describe("a closed task's browser", () => {
+  // docs/task-browser.md: departure fences the source without publishing a younger wake inside its task change.
+  it.each(["close", "remove", "move"] as const)(
+    "publishes a real task %s before the next browser wake ends idle",
+    async (departure) => {
+      const home = setup(fakeCrewmate());
+      const h = harness({
+        max: 1,
+        onSlot: (task, slot) => home.supervisor.cardActions.browserSlot(task, slot),
+      });
+      const channel = await openTaskChannel({
+        host: {
+          app: { version: "0" } as never,
+          axiProcess: {
+            spawn: () => {
+              throw new Error("No command runs here.");
+            },
+          },
+        },
+        paths: { taskChannelDir: scratchDir("infinitary-browser-publication-") },
+        axiBinDir: "",
+        tasks: home.tasks,
+        jobs: { answering: () => undefined },
+        browsers: h.browsers,
+      });
+      const seen: number[] = [];
+      const unwatch = home.tasks.onChange(({ seq }) => seen.push(seq));
+      try {
+        for (const id of ["t1", "t2"]) {
+          seedTask(home.tasks, {
+            id,
+            title: "Read the project page",
+            status: "interrupted",
+            sessionFile: join(home.paths.crewmatesDir, id, "session.jsonl"),
+          });
+          home.tasks.starts.setQueued(id, "unqueue-task", { actor: "host" });
+        }
+        await h.browsers.forTask("t1").navigate(APP);
+        await h.browsers.forTask("t2").navigate(APP);
+        channel?.grant("t1", {});
+        home.tasks.turns.markIdle("t2", { at: 1_000 });
+        seen.length = 0;
+        if (departure === "close")
+          home.tasks.close("t1", { status: "done", reason: "settled", actor: "host" });
+        else if (departure === "remove") home.tasks.archive.discardFailedSpawn("t1");
+        else home.tasks.placement.setDevice("t1", "work");
+        expect(channel?.granted("t1")).toBe(false);
+        expect(h.browsers.isOpen("t1")).toBe(false);
+        expect(seen).toHaveLength(1);
+        expect(home.tasks.get("t2")?.idleSince).toBe(1_000);
+        await flush();
+        expect(home.inbox.allFor("t2").map(({ facts }) => facts)).toEqual([
+          { kind: "browser-slot" },
+        ]);
+        expect(home.tasks.get("t2")?.idleSince).toBeNull();
+        expect(seen.length).toBeGreaterThan(1);
+        expect(seen.every((seq, index) => index === 0 || seq > (seen[index - 1] ?? seq))).toBe(
+          true,
+        );
+      } finally {
+        unwatch();
+        channel?.close();
+        h.browsers.closeAll();
+        await home.supervisor.disposeAll();
+        home.db.close();
+      }
+    },
+  );
+
+  // The per-computer ownership rule retires one source, not each update of the remote record.
+  it("retires an owned source once and never cleans up a task that was always remote", async () => {
+    const h = await wired({ commands: true, serve });
+    const retired = vi.spyOn(h.browsers, "closeTask");
+    try {
+      h.status.set("project", "active");
+      await h.browsers.openPage("project", PAGE);
+      h.moved.set("project", "work");
+      h.change("project");
+      h.change("project");
+      h.change("project");
+      expect(h.browsers.isOpen("project")).toBe(true);
+      expect(retired.mock.calls.map(([id]) => id)).toEqual(["project"]);
+      h.status.set("remote", "active");
+      h.moved.set("remote", "work");
+      h.change("remote");
+      h.change("remote");
+      expect(retired.mock.calls.map(([id]) => id)).toEqual(["project"]);
+      h.moved.delete("project");
+      h.change("project");
+      h.moved.set("project", "work");
+      h.change("project");
+      expect(retired.mock.calls.map(([id]) => id)).toEqual(["project", "project"]);
+    } finally {
+      retired.mockRestore();
+      h.browsers.closeAll();
+    }
+  });
   it("stopped by the captain before the close cannot be opened again", async () => {
     const { browsers, status, close } = await wired();
     status.set("t1", "active");
@@ -124,6 +223,7 @@ describe("a closed task's browser", () => {
     close("t5", "done");
     expect(browsers.isWaiting("t5")).toBe(false);
     browsers.stopByCaptain("t1");
+    await flush();
     expect(slots.map((wake) => wake.taskId)).toEqual(["t6"]);
   });
 
@@ -138,6 +238,7 @@ describe("a closed task's browser", () => {
     change("t5");
     expect(browsers.isWaiting("t5")).toBe(false);
     browsers.stopByCaptain("t1");
+    await flush();
     expect(slots.map((wake) => wake.taskId)).toEqual(["t6"]);
   });
 

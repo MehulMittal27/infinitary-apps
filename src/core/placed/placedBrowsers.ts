@@ -854,6 +854,10 @@ export class HomeBrowsers {
     return this.local.isWaiting(taskId);
   }
 
+  hasLocalWork(taskId: string): boolean {
+    return this.local.hasLocalWork(taskId);
+  }
+
   /** The task no longer runs on this Mac, so it leaves this Mac's line. */
   leaveLine(taskId: string): void {
     this.local.leaveLine(taskId);

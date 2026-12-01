@@ -360,6 +360,7 @@ export function harness(
     session?: string;
     /** Whether wakes reach the tasks at all; yes when absent. */
     slotWakes?: TaskBrowsersOptions["slotWakes"];
+    onSlot?: TaskBrowsersOptions["onSlot"];
     /** The pages' saved starts; none, so `--start` is refused, when absent. */
     starts?: TaskBrowsersOptions["starts"];
   } = {},
@@ -411,7 +412,7 @@ export function harness(
     onChange: (taskId) => changes.push(taskId),
     onReturned: (taskId, wake) => returned.push({ taskId, returned: wake }),
     onUnanswered: (taskId, wake) => unanswered.push({ taskId, unanswered: wake }),
-    onSlot: (taskId, slot) => slots.push({ taskId, slot }),
+    onSlot: options.onSlot ?? ((taskId, slot) => slots.push({ taskId, slot })),
     // A unit test never reaches a real port: unknown changes nothing.
     probe: options.probe ?? (async () => "unknown"),
     ...(options.keptPages ? { kept: options.keptPages } : {}),

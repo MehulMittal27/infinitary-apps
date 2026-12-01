@@ -169,6 +169,8 @@ export function homeWorkspace(paths: AppPaths): WorkspaceService {
 export function startPlacedHome(options: {
   userData: string;
   port: number;
+  /** The welcome's contract facts, captured when a test brings a different home into reach. */
+  connectionChanges?: () => readonly string[];
   /** The pairing the connection follows; a restart gets a new one over the same folder. */
   pairing: () => DevicePairing;
   now: () => number;
@@ -689,6 +691,7 @@ export function startPlacedHome(options: {
   let connection: HomeConnection | undefined;
   const listen = async () => {
     connection = startConnection({
+      ...(options.connectionChanges ? { changes: options.connectionChanges() } : {}),
       dispatch,
       events: new CoreEventBus(),
       devices: options.pairing(),

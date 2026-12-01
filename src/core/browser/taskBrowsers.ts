@@ -372,6 +372,10 @@ export class TaskBrowsers {
     this.slots.reconsider();
   }
 
+  hasLocalWork(taskId: string): boolean {
+    return this.queues.has(taskId) || this.isWaiting(taskId) || this.fact(taskId) !== undefined;
+  }
+
   /** Source retirement uses the close fence; the captain's project page still belongs to the captain. */
   leaveLine(taskId: string): void {
     this.closeTask(taskId);
@@ -1021,6 +1025,7 @@ export class TaskBrowsers {
 
   /** The task closed: its browser goes, with nothing kept and nothing to tell. */
   closeTask(taskId: string, options: { gone?: boolean } = {}): void {
+    this.slots.deferDispatch();
     // A closed task's build is never started again, and one the host started stops.
     this.options.starts?.forget(taskId);
     this.closings.set(taskId, (this.closings.get(taskId) ?? 0) + 1);

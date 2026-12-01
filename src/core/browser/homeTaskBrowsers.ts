@@ -117,7 +117,9 @@ export async function openTaskChannel(options: {
   /** Where a Claude crewmate's shell that names itself is kept (docs/axi-commands.md, "Never the crew's"). */
   shellGroups?: Pick<ShellGroups, "add">;
   /** The task browsers, which go with their tasks. */
-  browsers: Pick<HomeBrowsers, "fact" | "closeTask" | "isWaiting" | "leaveLine"> | undefined;
+  browsers:
+    | Pick<HomeBrowsers, "fact" | "closeTask" | "isWaiting" | "hasLocalWork" | "leaveLine">
+    | undefined;
 }): Promise<AxiChannel | undefined> {
   const { host, tasks, browsers } = options;
   const taskCommands = host.axiProcess
@@ -137,15 +139,25 @@ export async function openTaskChannel(options: {
       })
     : undefined;
   if (browsers || taskCommands) {
+    const away = new Set<string>();
     tasks.onChange((change) => {
       for (const taskId of change.removed) {
+        away.delete(taskId);
         browsers?.closeTask(taskId, { gone: true });
         taskCommands?.revoke(taskId);
       }
       for (const taskId of change.taskIds) {
         if (tasks.get(taskId)?.deviceId) {
-          taskCommands?.revoke(taskId);
-          browsers?.leaveLine(taskId);
+          if (
+            taskCommands?.granted(taskId) ||
+            (!away.has(taskId) && browsers?.hasLocalWork(taskId))
+          ) {
+            taskCommands?.revoke(taskId);
+            browsers?.leaveLine(taskId);
+          }
+          away.add(taskId);
+        } else {
+          away.delete(taskId);
         }
         // A browser stopped before the close still has a page Open again would
         // start, so its close is heard too; only one the close already ended is not.

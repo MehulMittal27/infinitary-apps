@@ -224,6 +224,10 @@ export type BrowsersCore = {
 export class Queues<K> {
   private readonly tails = new Map<K, Promise<unknown>>();
 
+  has(key: K): boolean {
+    return this.tails.has(key);
+  }
+
   run<T>(key: K, run: () => Promise<T>): Promise<T> {
     const before = this.tails.get(key) ?? Promise.resolve();
     const next = before.then(run, run);

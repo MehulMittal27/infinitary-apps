@@ -8,8 +8,11 @@ import { deferred } from "../../../tests/helpers/deferred";
 import { piStubRuntime } from "../../../tests/helpers/piStubRuntime";
 import { type PlacedHome, startPlacedHome } from "../../../tests/helpers/placedHome";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { FakePage } from "../../../tests/helpers/taskBrowserStandIn";
+import { FakePage, flush } from "../../../tests/helpers/taskBrowserStandIn";
+import { TASK_BROWSER_COMMAND_MS } from "../browser/crewmateCommands";
 import { keptPagesIn } from "../browser/keptPages";
+import { CONTRACT_CHANGES } from "../connection/contractChanges";
+import * as dial from "../devices/dial";
 import { DevicePairing } from "../devices/pairing";
 import { Ticker } from "../orchestrator/ticker";
 import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
@@ -31,6 +34,7 @@ async function startupWorld() {
     id: "browser-model",
   });
   let home: PlacedHome;
+  let changes: readonly string[] = CONTRACT_CHANGES.names;
   const dataDir = scratchDir("infinitary-browser-work-");
   const records = new PlacedTasks(dataDir);
   const kept = keptPagesIn((task) => records.folders(task).root);
@@ -43,6 +47,15 @@ async function startupWorld() {
   const port = await claimedPort();
   const attempts: { task: string; once: string }[] = [];
   const logs: string[] = [];
+  const probeHome = dial.probeHome;
+  const probes = vi.spyOn(dial, "probeHome").mockImplementation(async (...args) => {
+    try {
+      return await probeHome(...args);
+    } catch (error) {
+      logs.push(`Home probe failed: ${String(error)}`);
+      throw error;
+    }
+  });
   let acknowledgement: Promise<void> | undefined;
   let receiptRead: Promise<void> | undefined;
   let releaseReceipt: (() => void) | undefined;
@@ -71,6 +84,7 @@ async function startupWorld() {
     userData: isolatedHome,
     port,
     pairing: () => pairing,
+    connectionChanges: () => changes,
     now: Date.now,
     binding: { backend: "pi", runtime },
     profiles: { pi: PI_CONTROL_PROFILE },
@@ -153,7 +167,7 @@ async function startupWorld() {
       device: { name: "Work computer", user: { name: "builder", uid: 502 } },
       timeoutMs: 2_000,
     });
-    if (!joined.ok) throw new Error(joined.reason);
+    if (!joined.ok) throw new Error(`${joined.reason}: ${logs.join("\n")}`);
     for (const task of ["t1", "t2", "t3", "t4", "t5", "t6", "t7"]) records.ensure(task);
     for (const task of ["t1", "t2", "t3", "t4", "t5", "t6", "t7"]) {
       seedTask(home.tasks, {
@@ -171,6 +185,7 @@ async function startupWorld() {
     await home.quit();
     await api.close();
     answering.mockRestore();
+    probes.mockRestore();
     pairing.dispose();
     registrations.mockRestore();
     vi.unstubAllEnvs();
@@ -226,7 +241,11 @@ async function startupWorld() {
       await home.drop();
       await expect.poll(() => run?.state().contact).not.toBe("in-reach");
     },
-    reconnect: listen,
+    async reconnect(nextChanges: readonly string[] = CONTRACT_CHANGES.names) {
+      changes = nextChanges;
+      await listen();
+      await expect.poll(() => run?.state().contact).toBe("in-reach");
+    },
     async close() {
       releaseReceipt?.();
       release?.();
@@ -234,6 +253,7 @@ async function startupWorld() {
       await home.quit();
       await api.close();
       answering.mockRestore();
+      probes.mockRestore();
       pairing.dispose();
       registrations.mockRestore();
       vi.unstubAllEnvs();
@@ -243,6 +263,112 @@ async function startupWorld() {
 
 // docs/task-browser.md: ordinary browser notifications survive owner restart and real HomeLink replay.
 describe("browser notifications through the work program's normal startup", () => {
+  // docs/task-browser.md: unknown receipts keep their place without parking a browser command.
+  it("bounds an unanswered receipt and releases the same-task queue without retiring its place", async () => {
+    const h = await startupWorld();
+    const deadlines: (() => void)[] = [];
+    let restoreTimer: (() => void) | undefined;
+    try {
+      for (const task of ["t1", "t2", "t3", "t4", "t5"])
+        await h.browser().forTask(task).navigate({ url: "http://localhost:5173/" });
+      const place = h.kept.waiting("t5");
+      expect(place).toBeDefined();
+      h.holdAcknowledgement();
+      h.browser().stopByCaptain("t1");
+      await expect.poll(() => h.home.inbox.allFor("t5").length).toBe(1);
+      await h.browser().forTask("t7").navigate({ url: "http://localhost:5173/" });
+      h.holdReceipt();
+      const set = globalThis.setTimeout;
+      const timer = vi
+        .spyOn(globalThis, "setTimeout")
+        .mockImplementation((callback, ms, ...args) => {
+          const handle = set(callback, ms, ...args);
+          if (ms === TASK_BROWSER_COMMAND_MS)
+            deadlines.push(() => {
+              clearTimeout(handle);
+              if (typeof callback === "function") callback(...args);
+            });
+          return handle;
+        });
+      restoreTimer = () => timer.mockRestore();
+      const pending = h.browser().forTask("t5").navigate({ url: "http://localhost:5173/" });
+      let completed: Awaited<typeof pending> | undefined;
+      let failed: unknown;
+      void pending.then(
+        (answer) => {
+          completed = answer;
+        },
+        (error) => {
+          failed = error;
+        },
+      );
+      await expect.poll(() => h.receiptReads.length).toBe(1);
+      expect(deadlines).toHaveLength(1);
+      deadlines[0]?.();
+      timer.mockRestore();
+      await flush();
+      expect(failed).toBeUndefined();
+      expect(completed).toBeDefined();
+      const refusal = await pending;
+      expect(refusal.text).toContain("in line");
+      expect(h.kept.waiting("t5")).toEqual(place);
+      expect((await h.browser().forTask("t5").pages()).text).toContain("No browser is open");
+      h.releaseReceipt();
+      expect(await h.receipt("t5", place?.once ?? "")).toBe(true);
+      expect(h.kept.waiting("t5")).toEqual(place);
+    } finally {
+      restoreTimer?.();
+      await h.close();
+    }
+  });
+
+  // The actual incompatible welcome makes HomeLink reject a pending read, not an abort stand-in.
+  it("finishes a refused retry across an incompatible welcome and keeps its named place", async () => {
+    const h = await startupWorld();
+    try {
+      for (const task of ["t1", "t2", "t3", "t4", "t5"])
+        await h.browser().forTask(task).navigate({ url: "http://localhost:5173/" });
+      const place = h.kept.waiting("t5");
+      expect(place).toBeDefined();
+      h.holdAcknowledgement();
+      h.browser().stopByCaptain("t1");
+      await expect.poll(() => h.home.inbox.allFor("t5").length).toBe(1);
+      await h.browser().forTask("t7").navigate({ url: "http://localhost:5173/" });
+      h.holdReceipt();
+      const pending = h.browser().forTask("t5").navigate({ url: "http://localhost:5173/" });
+      let completed: Awaited<typeof pending> | undefined;
+      let failed: unknown;
+      void pending.then(
+        (answer) => {
+          completed = answer;
+        },
+        (error) => {
+          failed = error;
+        },
+      );
+      await expect.poll(() => h.receiptReads.length).toBe(1);
+      await h.disconnect();
+      await h.reconnect([]);
+      await flush();
+      expect(failed).toBeUndefined();
+      expect(completed).toBeDefined();
+      const refusal = await pending;
+      expect(refusal.text).toContain("Try again later");
+      expect(h.kept.waiting("t5")).toEqual(place);
+      expect((await h.browser().forTask("t5").pages()).text).toContain("No browser is open");
+      expect(h.receiptReads).toHaveLength(1);
+      expect(h.attempts).toEqual([{ task: "t5", once: place?.once }]);
+      h.releaseReceipt();
+      h.releaseAcknowledgement();
+      await h.disconnect();
+      await h.reconnect();
+      await expect.poll(() => h.kept.waiting("t5")).toBeUndefined();
+      expect(h.home.inbox.allFor("t5")).toHaveLength(1);
+    } finally {
+      await h.close();
+    }
+  });
+
   it("opens free capacity without waiting for an earlier notification receipt", async () => {
     const h = await startupWorld();
     let opening: Promise<unknown> | undefined;
@@ -322,7 +448,8 @@ describe("browser notifications through the work program's normal startup", () =
       expect(h.home.tasks.get("t5")?.idleSince).toBe(idleAt);
       h.home.db.exec("DROP TRIGGER reject_browser_notification");
       h.tick();
-      await expect.poll(() => h.home.inbox.allFor("t5").length).toBe(1);
+      expect(await h.receipt("t5", place?.once ?? "")).toBe(true);
+      expect(h.home.inbox.allFor("t5")).toHaveLength(1);
       expect(h.attempts).toEqual([
         { task: "t5", once: place?.once },
         { task: "t5", once: place?.once },

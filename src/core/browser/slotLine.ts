@@ -36,6 +36,7 @@ export class SlotLine {
   private free: number;
   private closed = false;
   private delivering?: Place;
+  private dispatchDeferred = false;
 
   constructor(private readonly options: SlotLineOptions) {
     this.free = Math.max(0, options.max - options.open.size);
@@ -123,6 +124,16 @@ export class SlotLine {
     this.settle();
   }
 
+  /** Task listeners fence ownership now, but wakes may write only after publication finishes. */
+  deferDispatch(): void {
+    if (this.dispatchDeferred) return;
+    this.dispatchDeferred = true;
+    queueMicrotask(() => {
+      this.dispatchDeferred = false;
+      this.settle();
+    });
+  }
+
   settle(): void {
     this.eraseAgain();
     if (this.closed) return;
@@ -136,7 +147,7 @@ export class SlotLine {
       place.opportunity = true;
       freed--;
     }
-    if (!this.waking() || this.delivering) return;
+    if (this.dispatchDeferred || !this.waking() || this.delivering) return;
     for (const [taskId, place] of this.inOrder()) {
       if (!place.owed || this.places.get(taskId) !== place) continue;
       const sending = new AbortController();

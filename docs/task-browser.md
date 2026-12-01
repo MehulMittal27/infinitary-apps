@@ -816,7 +816,9 @@ The captain reads and drives it from the home as the captain does one here (`Pla
   Out of reach, each is refused in words and nothing is done.
 - What that computer has the home do once - a line on the task's timeline, the crewmate's wake on a return - arrives as a work request that the conversation's ledger answers once (`inf:work:browser-event`, `docs/helper.md` "Holding a conversation").
   It keeps its own wait list ("Waiting for a free browser"), and a waiting task's notification arrives as the `slot` event with its once-name.
-  That computer keeps the list only for a home that lists the `browser-slot-wake` change, so with an older home a refused open says to try again later and promises no wake.
+  That computer joins the list only for a home that lists both `browser-slot-wake` and `browser-notification-receipt`, so with an older home a refused open says to try again later and promises no new wake; an existing saved place remains owed.
+  A refused retry reads whether its named wake already reached the inbox through `inf:work:browser-slot-queued`, checking compatibility at each send and withdrawing the read after the ordinary 30-second browser bound.
+  A missing answer or incompatible welcome confirms no delivery, preserves the saved place and lets the refusal finish and the next command run; the durable notification itself still waits across reconnects.
   The `slot` and `unanswered` events are checked against the home's list as each connection sends them, so a request kept across a reconnect never reaches an older home (`HomeLink.ask`).
   A slot request also rechecks its named place before each send, so a departed task's deferred notification cannot replay.
   A turn that comes while it has no connection is held, unsent, for the next welcome from a home that lists the change ("Waiting for a free browser"); only the first such welcome of a run reads the kept line from disk.
