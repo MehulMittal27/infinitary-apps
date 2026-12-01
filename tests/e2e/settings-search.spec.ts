@@ -412,14 +412,25 @@ test("a failed refresh removes only the unavailable setting (independent review)
   const launched = await launchApp({ withMockProvider: true });
   const { app, page } = launched;
   try {
+    await page.evaluate(() => window.infinitary.integrations.signIn("inbox"));
     const search = commandSearch(page);
     await pressWindowKey(app, "k", ["meta"]);
+    await search.field.fill("inbox notes");
+    const inbox = search.row("setting:integrations/delete-inbox-notes");
+    await expect(inbox).toBeVisible();
     await search.field.fill("usage reporting");
     const usage = search.row("setting:subscriptions/usage-connection");
     await expect(usage).toBeVisible();
     const mac = await page.evaluate(() => window.infinitary.devices.thisMac());
     if (mac.role !== "home") throw new Error("Expected the local home");
     await app.evaluate(({ ipcMain, BrowserWindow }, thisMac) => {
+      ipcMain.removeHandler("inf:integrations:inbox-present");
+      ipcMain.handle("inf:integrations:inbox-present", () => {
+        return new Promise<boolean>((resolve) => {
+          (globalThis as typeof globalThis & { releaseInbox?: () => void }).releaseInbox = () =>
+            resolve(true);
+        });
+      });
       ipcMain.removeHandler("inf:settings:usage-connection:get");
       ipcMain.handle("inf:settings:usage-connection:get", () => {
         throw new Error("Usage reporting is unavailable");
@@ -431,10 +442,20 @@ test("a failed refresh removes only the unavailable setting (independent review)
         });
       }
     }, mac);
+    await expect
+      .poll(() =>
+        app.evaluate(() =>
+          Boolean((globalThis as typeof globalThis & { releaseInbox?: () => void }).releaseInbox),
+        ),
+      )
+      .toBe(true);
     await expect(usage).toHaveCount(0);
-    await search.field.fill("theme");
-    await expect(search.row("setting:appearance/theme")).toBeVisible();
+    await search.field.fill("inbox notes");
+    await expect(inbox).toBeVisible();
   } finally {
+    await app.evaluate(() => {
+      (globalThis as typeof globalThis & { releaseInbox?: () => void }).releaseInbox?.();
+    });
     await launched.close();
   }
 });
