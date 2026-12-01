@@ -191,7 +191,10 @@ describe('a work computer\'s kept page and outage, heard at the home (docs/task-
 describe("a work computer's notification-only wait list", () => {
   it("sends one named wake to a compatible home and leaves no place after acknowledgement", async () => {
     const folders = scratchDir("infinitary-work-line-");
-    const h = await computerUnder(folders, () => ["browser-slot-wake"]);
+    const h = await computerUnder(folders, () => [
+      "browser-slot-wake",
+      "browser-notification-receipt",
+    ]);
     for (const id of ["t1", "t2", "t3", "t4"]) await h.open(id);
     expect((await h.open("t5")).text).toContain("This task is in line");
     await h.open("t5");
@@ -211,7 +214,7 @@ describe("a work computer's notification-only wait list", () => {
   });
 
   it("keeps an owed wake through an incompatible reconnect and sends it once on recovery", async () => {
-    let changes = ["browser-slot-wake"];
+    let changes = ["browser-slot-wake", "browser-notification-receipt"];
     const h = await computerUnder(scratchDir("infinitary-work-line-"), () => changes);
     for (const id of ["t1", "t2", "t3", "t4", "t5"]) await h.open(id);
     h.away.down = true;
@@ -221,13 +224,47 @@ describe("a work computer's notification-only wait list", () => {
     h.computer.homeReached();
     await flush();
     expect(h.woken).toEqual([]);
-    changes = ["browser-slot-wake"];
+    changes = ["browser-slot-wake", "browser-notification-receipt"];
     h.reach();
     h.computer.homeReached();
     await flush();
     expect(h.woken.map((wake) => wake.task)).toEqual(["t5"]);
     expect(h.reads.heldTasks).toBe(1);
   });
+
+  it.each([true, false])(
+    "answers a refused retry without a receipt contract already known=%s",
+    async (alreadyKnown) => {
+      let changes = ["browser-slot-wake", "browser-notification-receipt"];
+      const h = await computerUnder(scratchDir("infinitary-work-line-"), () => changes);
+      let pending: Promise<void> | undefined;
+      let words: string | undefined;
+      try {
+        for (const id of ["t1", "t2", "t3", "t4", "t5"]) await h.open(id);
+        h.away.down = true;
+        await h.computer.browsers.forTask("t1").close();
+        await h.open("newcomer");
+        if (alreadyKnown) changes = [];
+        pending = h.open("t5").then((answer) => {
+          words = answer.text;
+        });
+        await flush();
+        if (alreadyKnown) expect(words).toContain("Try again later");
+        changes = [];
+        h.reach();
+        h.computer.homeReached();
+        await flush();
+        expect(words).toContain("Try again later");
+        expect(h.computer.browsers.isWaiting("t5")).toBe(true);
+        expect(h.woken).toEqual([]);
+      } finally {
+        changes = ["browser-slot-wake", "browser-notification-receipt"];
+        h.reach();
+        h.computer.homeReached();
+        await pending;
+      }
+    },
+  );
 
   it("restores saved FIFO places into the durable inbox when its browser owner is explicitly reached", async () => {
     const home = setup(fakeCrewmate());
@@ -246,7 +283,7 @@ describe("a work computer's notification-only wait list", () => {
     const kept = keptPagesIn((id) => join(folders, id));
     const h = await computerUnder(
       folders,
-      () => ["browser-slot-wake"],
+      () => ["browser-slot-wake", "browser-notification-receipt"],
       (task, slot) => home.supervisor.cardActions.browserSlot(task, slot),
     );
     h.computer.homeReached();
@@ -272,12 +309,15 @@ describe("a work computer's notification-only wait list", () => {
     expect(h.reads.heldTasks).toBe(2);
   });
 
-  it("promises no wake to a home without the event contract", async () => {
-    const h = await computerUnder(scratchDir("infinitary-work-line-"), () => []);
-    for (const id of ["t1", "t2", "t3", "t4"]) await h.open(id);
-    expect((await h.open("t5")).text).toContain("Try again later");
-    await h.computer.browsers.forTask("t1").close();
-    await flush();
-    expect(h.woken).toEqual([]);
-  });
+  it.each([{ changes: [] }, { changes: ["browser-slot-wake"] }])(
+    "promises no wake to a home without the notification contracts: $changes",
+    async ({ changes }) => {
+      const h = await computerUnder(scratchDir("infinitary-work-line-"), () => changes);
+      for (const id of ["t1", "t2", "t3", "t4"]) await h.open(id);
+      expect((await h.open("t5")).text).toContain("Try again later");
+      await h.computer.browsers.forTask("t1").close();
+      await flush();
+      expect(h.woken).toEqual([]);
+    },
+  );
 });

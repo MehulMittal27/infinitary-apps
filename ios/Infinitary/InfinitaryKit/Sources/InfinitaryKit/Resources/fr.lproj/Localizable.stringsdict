@@ -374,11 +374,11 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>one</key>
-      <string>%1$ld navigateur de tâche est déjà ouvert ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis appuyez à nouveau sur le bouton.</string>
+      <string>%1$ld navigateur de tâche est déjà ouvert ou en cours d’ouverture %2$@. Arrêtez-en un, puis appuyez à nouveau sur le bouton.</string>
       <key>other</key>
-      <string>%1$ld navigateurs de tâche sont déjà ouverts ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis appuyez à nouveau sur le bouton.</string>
+      <string>%1$ld navigateurs de tâche sont déjà ouverts ou en cours d’ouverture %2$@. Arrêtez-en un, puis appuyez à nouveau sur le bouton.</string>
       <key>many</key>
-      <string>%1$ld navigateurs de tâche sont déjà ouverts ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis appuyez à nouveau sur le bouton.</string>
+      <string>%1$ld navigateurs de tâche sont déjà ouverts ou en cours d’ouverture %2$@. Arrêtez-en un, puis appuyez à nouveau sur le bouton.</string>
     </dict>
   </dict>
   <key>cardBrowserCapacityReopen</key>
@@ -392,11 +392,11 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>one</key>
-      <string>%1$ld navigateur de tâche est déjà ouvert ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis ouvrez à nouveau celui-ci.</string>
+      <string>%1$ld navigateur de tâche est déjà ouvert ou en cours d’ouverture %2$@. Arrêtez-en un, puis ouvrez à nouveau celui-ci.</string>
       <key>other</key>
-      <string>%1$ld navigateurs de tâche sont déjà ouverts ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis ouvrez à nouveau celui-ci.</string>
+      <string>%1$ld navigateurs de tâche sont déjà ouverts ou en cours d’ouverture %2$@. Arrêtez-en un, puis ouvrez à nouveau celui-ci.</string>
       <key>many</key>
-      <string>%1$ld navigateurs de tâche sont déjà ouverts ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis ouvrez à nouveau celui-ci.</string>
+      <string>%1$ld navigateurs de tâche sont déjà ouverts ou en cours d’ouverture %2$@. Arrêtez-en un, puis ouvrez à nouveau celui-ci.</string>
     </dict>
   </dict>
   <key>cardCarriedNotes</key>

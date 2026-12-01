@@ -89,7 +89,9 @@ export async function answerCall(
       if (!browsers) throw new NotHeldHere(`${HERE.This} is still starting.`);
       placed.ledger.begin(channel, request);
       browsers.heardEvent(placed.deviceId, placed.task, event);
-      return { ok: true };
+      return event.kind === "slot"
+        ? { ok: true, queued: browsers.slotQueued?.(placed.task, event.once) ?? false }
+        : { ok: true };
     }
     default:
       break;

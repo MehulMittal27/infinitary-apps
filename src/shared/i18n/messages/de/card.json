@@ -61,13 +61,13 @@
   "cardBrowserBlockedPrivate": "Infinitary hat {site} blockiert, eine Adresse in einem privaten Netzwerk. Ein Aufgabenbrowser erreicht eine private Seite nur über ihren Namen, wenn du diesen Namen in den Einstellungen erlaubst.",
   "cardBrowserCapacityProject": {
     "plural": "count",
-    "one": "Auf diesem Computer ist bereits {count} Aufgabenbrowser geöffnet oder wird gerade geöffnet. Stopp einen und drück dann den Button noch einmal.",
-    "other": "Auf diesem Computer sind bereits {count} Aufgabenbrowser geöffnet oder werden gerade geöffnet. Stopp einen und drück dann den Button noch einmal."
+    "one": "{count} Aufgabenbrowser ist {place} bereits geöffnet oder wird gerade geöffnet. Stopp einen und drück dann den Button noch einmal.",
+    "other": "{count} Aufgabenbrowser sind {place} bereits geöffnet oder werden gerade geöffnet. Stopp einen und drück dann den Button noch einmal."
   },
   "cardBrowserCapacityReopen": {
     "plural": "count",
-    "one": "Auf diesem Computer ist bereits {count} Aufgabenbrowser geöffnet oder wird gerade geöffnet. Stopp einen und öffne diesen dann erneut.",
-    "other": "Auf diesem Computer sind bereits {count} Aufgabenbrowser geöffnet oder werden gerade geöffnet. Stopp einen und öffne diesen dann erneut."
+    "one": "{count} Aufgabenbrowser ist {place} bereits geöffnet oder wird gerade geöffnet. Stopp einen und öffne diesen dann erneut.",
+    "other": "{count} Aufgabenbrowser sind {place} bereits geöffnet oder werden gerade geöffnet. Stopp einen und öffne diesen dann erneut."
   },
   "cardBrowserCopyAddress": "Seitenadresse kopieren",
   "cardBrowserFit": "Einpassen",

@@ -730,6 +730,7 @@ describe("ipc contract", () => {
       "inf:work:browser-event",
       "inf:work:browser-frame",
       "inf:work:browser-sign-in",
+      "inf:work:browser-slot-queued",
       "inf:work:card",
       "inf:work:card-refused",
       "inf:work:check-change",

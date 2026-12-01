@@ -334,9 +334,9 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>one</key>
-      <string>%1$ld task browser is already open or opening on this computer. Stop one, then press the button again.</string>
+      <string>%1$ld task browser is already open or opening %2$@. Stop one, then press the button again.</string>
       <key>other</key>
-      <string>%1$ld task browsers are already open or opening on this computer. Stop one, then press the button again.</string>
+      <string>%1$ld task browsers are already open or opening %2$@. Stop one, then press the button again.</string>
     </dict>
   </dict>
   <key>cardBrowserCapacityReopen</key>
@@ -350,9 +350,9 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>one</key>
-      <string>%1$ld task browser is already open or opening on this computer. Stop one, then open this again.</string>
+      <string>%1$ld task browser is already open or opening %2$@. Stop one, then open this again.</string>
       <key>other</key>
-      <string>%1$ld task browsers are already open or opening on this computer. Stop one, then open this again.</string>
+      <string>%1$ld task browsers are already open or opening %2$@. Stop one, then open this again.</string>
     </dict>
   </dict>
   <key>cardCarriedNotes</key>

@@ -766,6 +766,13 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       (request as InvokeRequest<"inf:work:secret-use">[0]).input.op === "ended";
     if (TaskService.isClosed(record) && !copyBack && !secretEnded)
       throw new Error(`That task is closed on ${HERE.this}.`);
+    if (channel === "inf:work:browser-slot-queued") {
+      const { once } = request as InvokeRequest<"inf:work:browser-slot-queued">[0];
+      const browsers = this.options.browsers?.();
+      // i18n-exempt: this is a work program's receipt-read refusal, not captain-facing copy.
+      if (!browsers?.slotQueued) throw new NotHeldHere(`${HERE.This} is still starting.`);
+      return { queued: browsers.slotQueued(asked.task, once) } as InvokeResponse<C>;
+    }
     // A browser's fact and pictures are said once, and the next says it whole.
     if (channel === "inf:work:browser") {
       const { fact, unstarted } = request as InvokeRequest<"inf:work:browser">[0];

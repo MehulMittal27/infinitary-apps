@@ -61,13 +61,13 @@
   "cardBrowserBlockedPrivate": "Infinitary blocked {site}, an address on a private network. A task browser reaches a private site only by its name, once you allow that name in Settings.",
   "cardBrowserCapacityProject": {
     "plural": "count",
-    "one": "{count} task browser is already open or opening on this computer. Stop one, then press the button again.",
-    "other": "{count} task browsers are already open or opening on this computer. Stop one, then press the button again."
+    "one": "{count} task browser is already open or opening {place}. Stop one, then press the button again.",
+    "other": "{count} task browsers are already open or opening {place}. Stop one, then press the button again."
   },
   "cardBrowserCapacityReopen": {
     "plural": "count",
-    "one": "{count} task browser is already open or opening on this computer. Stop one, then open this again.",
-    "other": "{count} task browsers are already open or opening on this computer. Stop one, then open this again."
+    "one": "{count} task browser is already open or opening {place}. Stop one, then open this again.",
+    "other": "{count} task browsers are already open or opening {place}. Stop one, then open this again."
   },
   "cardBrowserCopyAddress": "Copy page address",
   "cardBrowserFit": "Fit",

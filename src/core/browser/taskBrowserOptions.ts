@@ -61,6 +61,7 @@ export type TaskBrowsersOptions = {
    * a refused open joins no line.
    */
   onSlot?: SlotLineOptions["wake"];
+  slotQueued?: SlotLineOptions["queued"];
   /** Whether wakes reach the tasks at all, now or once reached; yes when absent. */
   slotWakes?: () => boolean;
   max?: number;

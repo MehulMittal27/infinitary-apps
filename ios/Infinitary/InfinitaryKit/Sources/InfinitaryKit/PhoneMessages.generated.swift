@@ -452,8 +452,8 @@ public enum PhoneMessages {
     public static func `cardBrowserBlockedLocal`(`site`: String) -> String { PhoneWords.format("cardBrowserBlockedLocal", [`site`]) }
     public static func `cardBrowserBlockedLocalHeld`(`site`: String) -> String { PhoneWords.format("cardBrowserBlockedLocalHeld", [`site`]) }
     public static func `cardBrowserBlockedPrivate`(`site`: String) -> String { PhoneWords.format("cardBrowserBlockedPrivate", [`site`]) }
-    public static func `cardBrowserCapacityProject`(`count`: Int) -> String { PhoneWords.format("cardBrowserCapacityProject", [`count`]) }
-    public static func `cardBrowserCapacityReopen`(`count`: Int) -> String { PhoneWords.format("cardBrowserCapacityReopen", [`count`]) }
+    public static func `cardBrowserCapacityProject`(`count`: Int, `place`: String) -> String { PhoneWords.format("cardBrowserCapacityProject", [`count`, `place`]) }
+    public static func `cardBrowserCapacityReopen`(`count`: Int, `place`: String) -> String { PhoneWords.format("cardBrowserCapacityReopen", [`count`, `place`]) }
     public static func `cardBrowserCopyAddress`() -> String { PhoneWords.format("cardBrowserCopyAddress", []) }
     public static func `cardBrowserFit`() -> String { PhoneWords.format("cardBrowserFit", []) }
     public static func `cardBrowserForward`() -> String { PhoneWords.format("cardBrowserForward", []) }
@@ -5550,8 +5550,8 @@ extension PhoneWords {
         "cardBrowserBlockedLocal": ["site"],
         "cardBrowserBlockedLocalHeld": ["site"],
         "cardBrowserBlockedPrivate": ["site"],
-        "cardBrowserCapacityProject": ["count"],
-        "cardBrowserCapacityReopen": ["count"],
+        "cardBrowserCapacityProject": ["count", "place"],
+        "cardBrowserCapacityReopen": ["count", "place"],
         "cardBrowserCopyAddress": [],
         "cardBrowserFit": [],
         "cardBrowserForward": [],

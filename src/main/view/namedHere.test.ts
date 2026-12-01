@@ -1,8 +1,9 @@
 import type { Card, PastCard } from "@shared/cards";
-import { HERE } from "@shared/deviceNames";
+import { HERE, PLACE_SAID } from "@shared/deviceNames";
 import type { FeedLine } from "@shared/feed";
-import { englishOf, wordedLine } from "@shared/i18n/said";
-import type { CoreInvokeChannel } from "@shared/ipc";
+import { inLanguage } from "@shared/i18n/current";
+import { englishOf, said, saidLine, wordedLine } from "@shared/i18n/said";
+import { type CoreInvokeChannel, invokeContract } from "@shared/ipc";
 import type { TaskDetail } from "@shared/tasks";
 import type { TimelineReading } from "@shared/timeline";
 import { describe, expect, it } from "vitest";
@@ -110,4 +111,39 @@ describe("the first mate's own record, cards and places on a computer that contr
     // Worded again in the window's language from its fact, it still names that computer.
     expect(named && wordedLine(named)).toBe(movedThere);
   });
+});
+
+// docs/task-browser.md: the captain's capacity refusal names its source before the view words it.
+describe("capacity facts on a computer that controls the first mate", () => {
+  it.each([
+    {
+      message: "cardBrowserCapacityProject",
+      ending: "Stopp einen und drück dann den Button noch einmal.",
+    },
+    { message: "cardBrowserCapacityReopen", ending: "Stopp einen und öffne diesen dann erneut." },
+  ] as const)(
+    "keeps $message in the chosen language with its owning computer",
+    ({ message, ending }) => {
+      const line = saidLine(said(message, { count: 4, place: PLACE_SAID.here }));
+      const expected = `4 Aufgabenbrowser sind auf Home computer bereits geöffnet oder werden gerade geöffnet. ${ending}`;
+      if (message === "cardBrowserCapacityProject") {
+        const answer = invokeContract["inf:cards:open-page"].response.parse(
+          namedHere(
+            "inf:cards:open-page",
+            { refusal: line.text, said: line.said },
+            () => "Home computer",
+          ),
+        );
+        expect(
+          inLanguage("de", () => wordedLine({ text: answer.refusal ?? "", said: answer.said })),
+        ).toBe(expected);
+      } else {
+        const answer = invokeContract["inf:browser:reopen"].response.parse(
+          namedHere("inf:browser:reopen", { ok: false, ...line }, () => "Home computer"),
+        );
+        if (answer.ok) throw new Error("The capacity refusal unexpectedly opened a browser.");
+        expect(inLanguage("de", () => wordedLine(answer))).toBe(expected);
+      }
+    },
+  );
 });

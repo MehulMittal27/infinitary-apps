@@ -65,15 +65,15 @@
   "cardBrowserBlockedPrivate": "Infinitary bloqueó {site}, una dirección de una red privada. Un navegador de tarea llega a un sitio privado solo por su nombre, cuando permites ese nombre en Ajustes.",
   "cardBrowserCapacityProject": {
     "plural": "count",
-    "one": "Ya hay {count} navegador de tareas abierto o abriéndose en este equipo. Detén uno y vuelve a pulsar el botón.",
-    "other": "Ya hay {count} navegadores de tareas abiertos o abriéndose en este equipo. Detén uno y vuelve a pulsar el botón.",
-    "many": "Ya hay {count} navegadores de tareas abiertos o abriéndose en este equipo. Detén uno y vuelve a pulsar el botón."
+    "one": "Ya hay {count} navegador de tareas abierto o abriéndose {place}. Detén uno y vuelve a pulsar el botón.",
+    "other": "Ya hay {count} navegadores de tareas abiertos o abriéndose {place}. Detén uno y vuelve a pulsar el botón.",
+    "many": "Ya hay {count} navegadores de tareas abiertos o abriéndose {place}. Detén uno y vuelve a pulsar el botón."
   },
   "cardBrowserCapacityReopen": {
     "plural": "count",
-    "one": "Ya hay {count} navegador de tareas abierto o abriéndose en este equipo. Detén uno y vuelve a abrir este.",
-    "other": "Ya hay {count} navegadores de tareas abiertos o abriéndose en este equipo. Detén uno y vuelve a abrir este.",
-    "many": "Ya hay {count} navegadores de tareas abiertos o abriéndose en este equipo. Detén uno y vuelve a abrir este."
+    "one": "Ya hay {count} navegador de tareas abierto o abriéndose {place}. Detén uno y vuelve a abrir este.",
+    "other": "Ya hay {count} navegadores de tareas abiertos o abriéndose {place}. Detén uno y vuelve a abrir este.",
+    "many": "Ya hay {count} navegadores de tareas abiertos o abriéndose {place}. Detén uno y vuelve a abrir este."
   },
   "cardBrowserCopyAddress": "Copiar la dirección de la página",
   "cardBrowserFit": "Ajustar",

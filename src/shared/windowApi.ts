@@ -752,7 +752,7 @@ export type FirstmateApi = {
      * in that task's own browser, on the captain's click: the browser it
      * opened in, or a refusal in words.
      */
-    openPage: (cardId: string) => Promise<{ refusal?: string; browser?: TaskBrowserHandle }>;
+    openPage: (cardId: string) => Promise<InvokeResponse<"inf:cards:open-page">>;
     /**
      * A card's kept data file by its minted name, the text its frame asks
      * the bridge for (docs/card-authoring.md, "Data by reference"); a name

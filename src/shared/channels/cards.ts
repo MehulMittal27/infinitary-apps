@@ -28,6 +28,7 @@ import {
   TURN_IMAGES_MAX,
   turnImageSchema,
 } from "../cards";
+import { saidSchema } from "../i18n/said";
 import { taskBrowserHandleSchema } from "../taskBrowser";
 import { type ChannelDeclaration, okSchema, pastedFilesSchema } from "./common";
 
@@ -324,6 +325,7 @@ export const cardChannels = {
     request: z.tuple([z.string().min(1).max(128)]),
     response: z.object({
       refusal: z.string().optional(),
+      said: saidSchema.optional(),
       browser: taskBrowserHandleSchema.optional(),
     }),
   },

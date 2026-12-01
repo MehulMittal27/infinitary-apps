@@ -168,7 +168,7 @@ export type BrowsersCore = {
   /** Task browsers this Mac runs at once. */
   readonly max: number;
   /** The FIFO places and pending notifications for browsers here. */
-  readonly slots: Pick<SlotLine, "take" | "join">;
+  readonly slots: Pick<SlotLine, "take" | "join" | "confirmWake">;
   /** Whether the task closed since this was called: what was asked for before must not outlive it. */
   closeFence(taskId: string): () => boolean;
   readonly timer: (ms: number, fn: () => void) => () => void;

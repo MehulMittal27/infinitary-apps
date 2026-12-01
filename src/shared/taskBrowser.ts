@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { CARD_REPLY_MAX_CHARS } from "./cards";
 import { CONNECTION_MAX_FRAME_BYTES } from "./connection";
-import { HERE } from "./deviceNames";
+import { HERE, PLACE_SAID } from "./deviceNames";
 import * as m from "./i18n/messages.generated.ts";
+import { said, saidLine, saidSchema } from "./i18n/said.ts";
 
 /**
  * The page's own size: every check's, and every view's while no maximized
@@ -400,9 +401,18 @@ export type TaskBrowserHandle = z.infer<typeof taskBrowserHandleSchema>;
 /** What the captain's Stop browser or Open again answers: done, or why not in words. */
 export const taskBrowserCommandResultSchema = z.union([
   z.object({ ok: z.literal(true), warning: z.string().optional() }),
-  z.object({ ok: z.literal(false), text: z.string() }),
+  z.object({ ok: z.literal(false), text: z.string(), said: saidSchema.optional() }),
 ]);
 export type TaskBrowserCommandResult = z.infer<typeof taskBrowserCommandResultSchema>;
+
+export function browserCapacityRefusal(
+  surface: "project" | "reopen",
+  count: number,
+): Extract<TaskBrowserCommandResult, { ok: false }> {
+  const message =
+    surface === "project" ? "cardBrowserCapacityProject" : "cardBrowserCapacityReopen";
+  return { ok: false, ...saidLine(said(message, { count, place: PLACE_SAID.here })) };
+}
 
 /**
  * What the captain's input answers (docs/task-browser.md, "Copy"): done, with

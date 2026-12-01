@@ -294,7 +294,7 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>other</key>
-      <string>このコンピューターでは、タスク用ブラウザーがすでに%1$ld個開いているか、起動中です。1つ停止してから、もう一度ボタンを押してください。</string>
+      <string>%2$@は、タスク用ブラウザーがすでに%1$ld個開いているか、起動中です。1つ停止してから、もう一度ボタンを押してください。</string>
     </dict>
   </dict>
   <key>cardBrowserCapacityReopen</key>
@@ -308,7 +308,7 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>other</key>
-      <string>このコンピューターでは、タスク用ブラウザーがすでに%1$ld個開いているか、起動中です。1つ停止してから、もう一度これを開いてください。</string>
+      <string>%2$@は、タスク用ブラウザーがすでに%1$ld個開いているか、起動中です。1つ停止してから、もう一度これを開いてください。</string>
     </dict>
   </dict>
   <key>cardCarriedNotes</key>

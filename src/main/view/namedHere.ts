@@ -2,7 +2,7 @@ import { HomeRefusalError } from "@core/devices/homeLink";
 import type { Card, PastCard } from "@shared/cards";
 import { HERE, hereAs, placesAs } from "@shared/deviceNames";
 import type { FeedLine } from "@shared/feed";
-import { englishOf } from "@shared/i18n/said";
+import { englishOf, saidSchema } from "@shared/i18n/said";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import {
   speaksAsFirstMatesComputer,
@@ -61,7 +61,17 @@ export function namedHere(
         : fields.ok === true && typeof fields.warning === "string"
           ? "warning"
           : null;
-  return field ? { ...fields, [field]: hereAs(fields[field] as string, name()) } : answer;
+  if (!field) return answer;
+  const words = name();
+  const fact = saidSchema.safeParse(fields.said);
+  const said = fact.success ? placesAs(fact.data, words) : undefined;
+  return {
+    ...fields,
+    [field]: said
+      ? englishOf(said) || hereAs(fields[field] as string, words)
+      : hereAs(fields[field] as string, words),
+    ...(said ? { said } : {}),
+  };
 }
 
 export function namedHereError(caught: unknown, name: () => string): unknown {

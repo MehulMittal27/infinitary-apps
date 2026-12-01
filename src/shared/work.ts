@@ -994,6 +994,13 @@ export const workRequests = {
     ]),
     response: doneSchema,
   },
+  "inf:work:browser-slot-queued": {
+    effect: "read",
+    request: z.tuple([
+      z.strictObject({ task: placedTaskIdSchema, once: z.string().min(1).max(512) }),
+    ]),
+    response: z.object({ queued: z.boolean() }),
+  },
   /** A live read only: credentials never enter the durable conversation ledger. */
   "inf:work:browser-sign-in": {
     effect: "read",
@@ -1077,7 +1084,7 @@ export const workRequests = {
         }),
       ]),
     }),
-    response: doneSchema,
+    response: doneSchema.extend({ queued: z.boolean().optional() }),
   },
 } as const satisfies Record<
   `inf:work:${string}`,

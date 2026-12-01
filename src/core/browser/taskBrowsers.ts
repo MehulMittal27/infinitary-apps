@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { HERE } from "@shared/deviceNames";
-import * as m from "@shared/i18n/messages.generated";
 import { listsPrivateSite } from "@shared/privateSites";
 import {
+  browserCapacityRefusal,
   FRESH_LOOK_WORDS,
   type OfferedSignIn,
   SAVED_SIGN_INS_PER_TASK,
@@ -287,6 +287,7 @@ export class TaskBrowsers {
       kept: options.kept,
       wake: options.onSlot,
       wakes: options.slotWakes,
+      queued: options.slotQueued,
     });
     // The core exists before its owners; they read each other through it once built.
     const core: BrowsersCore = {
@@ -371,9 +372,9 @@ export class TaskBrowsers {
     this.slots.reconsider();
   }
 
-  /** The task runs on another computer now, which keeps a line of its own. */
+  /** Source retirement uses the close fence; the captain's project page still belongs to the captain. */
   leaveLine(taskId: string): void {
-    this.slots.leave(taskId);
+    this.closeTask(taskId);
   }
 
   get openCount(): number {
@@ -879,7 +880,9 @@ export class TaskBrowsers {
   async openPage(
     taskId: string,
     page: ProjectPage,
-  ): Promise<{ ok: true; handle: TaskBrowserHandle } | { ok: false; text: string }> {
+  ): Promise<
+    { ok: true; handle: TaskBrowserHandle } | Extract<TaskBrowserCommandResult, { ok: false }>
+  > {
     const open = this.browsers.get(taskId);
     if (open) {
       const taken = await this.takeControl(taskId);
@@ -893,10 +896,7 @@ export class TaskBrowsers {
       }
       const slot = this.slots.take(taskId);
       if (typeof slot === "string") {
-        return {
-          ok: false,
-          text: m.cardBrowserCapacityProject({ count: this.max }),
-        };
+        return browserCapacityRefusal("project", this.max);
       }
       const server = await this.serveFolder(page.folder);
       if (!server) {
@@ -1700,10 +1700,7 @@ export class TaskBrowsers {
     const slot = this.slots.take(taskId);
     if (typeof slot === "string") {
       server?.close();
-      return {
-        ok: false,
-        text: m.cardBrowserCapacityReopen({ count: this.max }),
-      };
+      return browserCapacityRefusal("reopen", this.max);
     }
     const why = this.stopped.get(taskId);
     const browser = await this.start(

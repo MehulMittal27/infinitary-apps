@@ -1,5 +1,6 @@
-import { PROTOCOL_VERSION } from "@shared/ipc";
+import { invokeContract, PROTOCOL_VERSION } from "@shared/ipc";
 import { describe, expect, it, vi } from "vitest";
+import { harness } from "../../../tests/helpers/taskBrowserStandIn";
 import { asAView } from "../askedFromAView";
 import { failedSignInNote } from "../browser/savedSignInGrants";
 import { DeviceOutOfReachError } from "../connection/connection";
@@ -335,4 +336,25 @@ describe('Point at on a page that computer runs (docs/task-browser.md, "Pointing
     );
     expect(await browsers.places("task")).toMatchObject({ ok: false });
   });
+});
+
+// docs/task-browser.md: a refusal follows the browser's computer, not the first mate's or its view's.
+it("preserves a real work-computer capacity refusal for the chosen-language view", async () => {
+  const owner = harness({ max: 1 }).browsers;
+  try {
+    await owner.forTask("task").navigate({ url: "http://localhost:5173/" });
+    await owner.forTask("task").close();
+    await owner.forTask("other").navigate({ url: "http://localhost:5174/" });
+    const home = setup(async (channel) => {
+      if (channel !== "inf:task-browser:reopen") throw new Error("Unexpected browser order.");
+      return owner.reopen("task");
+    });
+    const answer = await home.browsers.reopen("task");
+    expect(home.asked).toEqual([["work-computer", "inf:task-browser:reopen", [{ task: "task" }]]]);
+    const view = invokeContract["inf:browser:reopen"].response.parse(answer);
+    if (view.ok) throw new Error("The full work computer unexpectedly opened another browser.");
+    expect(view.said?.a?.place).toEqual({ m: "placeOn", a: { computer: "Work computer" } });
+  } finally {
+    owner.closeAll();
+  }
 });

@@ -57,11 +57,11 @@
   "cardBrowserBlockedPrivate": "Infinitary가 사설 네트워크의 주소 {site}을(를) 차단했어요. 작업 브라우저는 사설 사이트에 이름으로만 닿아요. 설정에서 그 이름을 허용하면 돼요.",
   "cardBrowserCapacityProject": {
     "plural": "count",
-    "other": "이 컴퓨터에서 작업 브라우저 {count}개가 이미 열려 있거나 열리는 중이에요. 하나를 중지한 다음 버튼을 다시 누르세요."
+    "other": "{place} 작업 브라우저 {count}개가 이미 열려 있거나 열리는 중이에요. 하나를 중지한 다음 버튼을 다시 누르세요."
   },
   "cardBrowserCapacityReopen": {
     "plural": "count",
-    "other": "이 컴퓨터에서 작업 브라우저 {count}개가 이미 열려 있거나 열리는 중이에요. 하나를 중지한 다음 이 브라우저를 다시 여세요."
+    "other": "{place} 작업 브라우저 {count}개가 이미 열려 있거나 열리는 중이에요. 하나를 중지한 다음 이 브라우저를 다시 여세요."
   },
   "cardBrowserCopyAddress": "페이지 주소 복사",
   "cardBrowserFit": "맞춤",

@@ -334,9 +334,9 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>one</key>
-      <string>Auf diesem Computer ist bereits %1$ld Aufgabenbrowser geöffnet oder wird gerade geöffnet. Stopp einen und drück dann den Button noch einmal.</string>
+      <string>%1$ld Aufgabenbrowser ist %2$@ bereits geöffnet oder wird gerade geöffnet. Stopp einen und drück dann den Button noch einmal.</string>
       <key>other</key>
-      <string>Auf diesem Computer sind bereits %1$ld Aufgabenbrowser geöffnet oder werden gerade geöffnet. Stopp einen und drück dann den Button noch einmal.</string>
+      <string>%1$ld Aufgabenbrowser sind %2$@ bereits geöffnet oder werden gerade geöffnet. Stopp einen und drück dann den Button noch einmal.</string>
     </dict>
   </dict>
   <key>cardBrowserCapacityReopen</key>
@@ -350,9 +350,9 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>one</key>
-      <string>Auf diesem Computer ist bereits %1$ld Aufgabenbrowser geöffnet oder wird gerade geöffnet. Stopp einen und öffne diesen dann erneut.</string>
+      <string>%1$ld Aufgabenbrowser ist %2$@ bereits geöffnet oder wird gerade geöffnet. Stopp einen und öffne diesen dann erneut.</string>
       <key>other</key>
-      <string>Auf diesem Computer sind bereits %1$ld Aufgabenbrowser geöffnet oder werden gerade geöffnet. Stopp einen und öffne diesen dann erneut.</string>
+      <string>%1$ld Aufgabenbrowser sind %2$@ bereits geöffnet oder werden gerade geöffnet. Stopp einen und öffne diesen dann erneut.</string>
     </dict>
   </dict>
   <key>cardCarriedNotes</key>

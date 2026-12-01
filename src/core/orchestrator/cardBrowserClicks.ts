@@ -262,6 +262,10 @@ export class CardBrowserClicks {
     });
   }
 
+  browserSlotQueued(taskId: string, once: string): boolean {
+    return this.core.options.inbox.woken(taskId, once);
+  }
+
   /**
    * A browser became available for a task waiting here, including after a
    * restart (docs/task-browser.md, "Waiting for a free browser"): its

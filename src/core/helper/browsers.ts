@@ -19,6 +19,7 @@ import {
   contractChange,
   listsChange,
 } from "../connection/contractChanges";
+import { HomeLinkStoppedError, WorkRequestAbortedError } from "../devices/homeLink";
 import type { TaskFiles } from "../files/taskFiles";
 import type { HostBrowserFrame, HostChildSpawner, HostTaskBrowser } from "../host";
 import type { TaskIntegrations } from "../integrations";
@@ -106,6 +107,7 @@ type Watching = { sink: BrowserFrameSink; unwatch: () => void };
 const PAGE_UNANSWERED = contractChange("page-unanswered");
 /** A home that wakes a task in line for a browser (`browser-slot-wake.md`). */
 const BROWSER_SLOT_WAKE = contractChange("browser-slot-wake");
+const BROWSER_NOTIFICATION_RECEIPT = contractChange("browser-notification-receipt");
 
 /** The events only a home that lists their change takes. */
 const EVENT_CHANGES: Partial<Record<BrowserOrderEvent["kind"], ContractChangeName>> = {
@@ -163,7 +165,23 @@ export class ComputerBrowsers {
         this.event(task, { kind: "slot", ...slot }, sent, signal);
         return false;
       },
-      slotWakes: () => listsChange(options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE),
+      slotWakes: () => this.takesSlotWakes(),
+      slotQueued: async (task, once) => {
+        if (!this.takesSlotWakes()) return false;
+        try {
+          const answer = await options.ask(
+            "inf:work:browser-slot-queued",
+            [{ task, once }],
+            undefined,
+            () => this.browsers.isWaiting(task, once) && this.takesSlotWakes(),
+          );
+          return workRequests["inf:work:browser-slot-queued"].response.parse(answer).queued;
+        } catch (error) {
+          // A read canceled before sending cannot confirm delivery or retire the saved place.
+          if (error instanceof WorkRequestAbortedError && !error.everSent) return false;
+          throw error;
+        }
+      },
       // A stopped page is kept in its task's folder here, beside its stops.
       // A page's saved start beside it, run here when nothing answers there.
       ...(options.taskFolder
@@ -254,7 +272,7 @@ export class ComputerBrowsers {
    */
   homeReached(): void {
     if (this.closed) return;
-    if (!listsChange(this.options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE)) return;
+    if (!this.takesSlotWakes()) return;
     if (this.restored) {
       this.browsers.reconsiderWaiting();
       return;
@@ -470,11 +488,18 @@ export class ComputerBrowsers {
     tell();
   }
 
+  private takesSlotWakes(): boolean {
+    const changes = this.options.homeChanges?.() ?? null;
+    return (
+      listsChange(changes, BROWSER_SLOT_WAKE) && listsChange(changes, BROWSER_NOTIFICATION_RECEIPT)
+    );
+  }
+
   /** Something the home does once for a task's browser, asked until it answers. */
   private event(
     task: string | undefined,
     event: BrowserOrderEvent,
-    done?: (delivered: boolean) => void,
+    done?: (delivered: boolean, uncertain?: boolean) => void,
     signal?: AbortSignal,
   ): void {
     if (!task) return;
@@ -487,15 +512,35 @@ export class ComputerBrowsers {
         // Read again as each connection sends it: the home that welcomes it next may be older.
         needs
           ? () => {
-              if (event.kind === "slot" && !this.browsers.isWaiting(task, event.once)) return false;
-              if (listsChange(this.options.homeChanges?.() ?? null, needs)) return true;
-              return event.kind === "slot" ? "wait" : false;
+              if (event.kind === "slot") {
+                if (!this.browsers.isWaiting(task, event.once)) return false;
+                return this.takesSlotWakes() ? true : "wait";
+              }
+              return listsChange(this.options.homeChanges?.() ?? null, needs);
             }
           : undefined,
       )
-      .then(() => done?.(true))
+      .then((answer) => {
+        if (!done) return;
+        if (event.kind !== "slot") {
+          done(true);
+          return;
+        }
+        const { queued } = workRequests["inf:work:browser-event"].response.parse(answer);
+        if (queued === undefined)
+          // i18n-exempt: work-link diagnostics stay English; captain refusals carry catalog facts.
+          throw new Error("No durable browser notification receipt came back.");
+        done(queued);
+        if (!queued) {
+          // i18n-exempt: this work-link delivery diagnostic is never captain-facing copy.
+          this.options.log("a browser's slot was not queued by the home");
+        }
+      })
       .catch((error: unknown) => {
-        done?.(false);
+        const unsent =
+          (error instanceof WorkRequestAbortedError || error instanceof HomeLinkStoppedError) &&
+          !error.everSent;
+        done?.(false, !unsent);
         this.options.log(`a browser's ${event.kind} did not reach the home: ${messageOf(error)}`);
       });
   }

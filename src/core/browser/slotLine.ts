@@ -3,7 +3,12 @@ import type { BrowserWait, KeptPages } from "./keptPages";
 
 export type BrowserSlot = { once: string };
 
-type Place = BrowserWait & { owed?: boolean; sending?: AbortController };
+type Place = BrowserWait & {
+  owed?: boolean;
+  opportunity?: boolean;
+  uncertain?: boolean;
+  sending?: AbortController;
+};
 
 export type SlotLineOptions = {
   max: number;
@@ -14,11 +19,12 @@ export type SlotLineOptions = {
     | ((
         taskId: string,
         slot: BrowserSlot,
-        done: (delivered: boolean) => void,
+        done: (delivered: boolean, uncertain?: boolean) => void,
         signal: AbortSignal,
       ) => unknown)
     | undefined;
   wakes?: (() => boolean) | undefined;
+  queued?: ((taskId: string, once: string) => boolean | Promise<boolean>) | undefined;
 };
 
 /** FIFO notification only: a wake never reserves browser capacity. */
@@ -29,6 +35,7 @@ export class SlotLine {
   private last = 0;
   private free: number;
   private closed = false;
+  private delivering?: Place;
 
   constructor(private readonly options: SlotLineOptions) {
     this.free = Math.max(0, options.max - options.open.size);
@@ -45,6 +52,11 @@ export class SlotLine {
   take(taskId: string): "full" | (() => void) {
     this.settle();
     if (this.used() >= this.options.max) return "full";
+    // A real open consumes a free opening, not a notification's promise.
+    const opportunity = [this.delivering, ...this.inOrder().map(([, place]) => place)].find(
+      (place) => place?.opportunity,
+    );
+    if (opportunity) opportunity.opportunity = false;
     this.opening.push(taskId);
     this.settle();
     let taken = true;
@@ -54,6 +66,18 @@ export class SlotLine {
       this.opening.splice(this.opening.indexOf(taskId), 1);
       this.settle();
     };
+  }
+
+  async confirmWake(taskId: string): Promise<void> {
+    const place = this.places.get(taskId);
+    if (!place?.owed || !this.options.queued) return;
+    if (!(await this.options.queued(taskId, place.once))) return;
+    if (this.closed || this.places.get(taskId) !== place) return;
+    // The inbox commit precedes its reply; a notified retry belongs at the tail already.
+    place.opportunity = false;
+    this.places.delete(taskId);
+    this.erase(taskId);
+    place.sending?.abort();
   }
 
   join(taskId: string): "joined" | "unsaved" | "unwoken" {
@@ -78,10 +102,9 @@ export class SlotLine {
     if (this.closed) return;
     const place = this.places.get(taskId);
     this.places.delete(taskId);
-    place?.sending?.abort();
     if (place || this.kept(taskId) !== undefined) this.erase(taskId);
-    // Departure leaves its notification opportunity unspent, but only while capacity is free.
-    if (place?.owed) this.free = Math.max(0, this.free - 1);
+    if (place?.sending) place.sending.abort();
+    else if (place && !place.uncertain) this.passOpportunity(place);
     this.settle();
   }
 
@@ -110,29 +133,42 @@ export class SlotLine {
       if (freed === 0) break;
       if (place.owed || this.options.open.has(taskId) || this.opening.includes(taskId)) continue;
       place.owed = true;
+      place.opportunity = true;
       freed--;
     }
-    if (!this.waking()) return;
+    if (!this.waking() || this.delivering) return;
     for (const [taskId, place] of this.inOrder()) {
-      if (!place.owed || place.sending || this.places.get(taskId) !== place) continue;
+      if (!place.owed || this.places.get(taskId) !== place) continue;
       const sending = new AbortController();
       place.sending = sending;
-      const done = (delivered: boolean): void => {
-        if (this.closed || this.places.get(taskId) !== place || place.sending !== sending) return;
+      this.delivering = place;
+      const done = (delivered: boolean, uncertain = false): void => {
+        if (this.closed || this.delivering !== place || place.sending !== sending) return;
+        this.delivering = undefined;
         place.sending = undefined;
+        place.uncertain ||= uncertain;
+        const departed = this.places.get(taskId) !== place;
         if (delivered) {
-          // Acknowledgement spends the opportunity; unlike departure it does not pass it on.
-          this.places.delete(taskId);
-          this.erase(taskId);
+          place.opportunity = false;
+          if (!departed) {
+            this.places.delete(taskId);
+            this.erase(taskId);
+          }
+        } else if (departed && !place.uncertain) {
+          this.passOpportunity(place);
         }
+        // Do not recurse through synchronous home acknowledgements or spin on a rejected write.
+        if (delivered || departed) queueMicrotask(() => this.settle());
       };
       try {
         if (this.options.wake?.(taskId, { once: place.once }, done, sending.signal) !== false)
           done(true);
       } catch (error) {
-        done(false);
+        done(false, true);
         console.warn("[browser] notification delivery failed:", error);
       }
+      // Sending in order is insufficient: the oldest durable enqueue must finish first.
+      break;
     }
   }
 
@@ -140,6 +176,18 @@ export class SlotLine {
     this.closed = true;
     for (const place of this.places.values()) place.sending?.abort();
     this.eraseAgain();
+  }
+
+  private passOpportunity(place: Place): void {
+    if (!place.opportunity) return;
+    place.opportunity = false;
+    if (this.used() >= this.options.max) return;
+    for (const [taskId, next] of this.inOrder()) {
+      if (next.owed || this.options.open.has(taskId) || this.opening.includes(taskId)) continue;
+      next.owed = true;
+      next.opportunity = true;
+      break;
+    }
   }
 
   private waking(): boolean {

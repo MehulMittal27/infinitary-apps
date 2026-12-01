@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { workRequests } from "@shared/work";
 import { afterEach } from "vitest";
 import type { BrowserSlot } from "../../src/core/browser/taskBrowsers";
+import { WorkRequestAbortedError } from "../../src/core/devices/homeLink";
 import { ComputerBrowsers } from "../../src/core/helper/browsers";
 import { PlacedBrowsers } from "../../src/core/placed/placedBrowsers";
 import { scratchDir } from "./scratchDirs";
@@ -33,10 +34,13 @@ export async function computerUnder(
     onChange: () => {},
     onReturned: () => {},
     onSlot: (task, slot) => {
+      if (woken.some((wake) => wake.task === task && wake.slot.once === slot.once)) return true;
       const queued = onSlot?.(task, slot) ?? true;
       if (queued) woken.push({ task, slot });
       return queued;
     },
+    onSlotQueued: (task, once) =>
+      woken.some((wake) => wake.task === task && wake.slot.once === once),
     log: () => {},
   });
   async function start() {
@@ -59,16 +63,32 @@ export async function computerUnder(
       },
       tell: async () => undefined,
       ask: async (channel, args, signal, sends) => {
-        if (channel !== "inf:work:browser-event") return;
-        const [{ task, event }] = workRequests["inf:work:browser-event"].request.parse(args);
         while (!signal?.aborted && (away.down || sends?.() === "wait")) {
-          await new Promise<void>((resolve) => {
-            away.waiting.push(resolve);
+          await new Promise<void>((resolve, reject) => {
+            const resume = () => {
+              signal?.removeEventListener("abort", abort);
+              resolve();
+            };
+            const abort = () => {
+              away.waiting = away.waiting.filter((waiting) => waiting !== resume);
+              reject(new WorkRequestAbortedError(false, signal?.reason));
+            };
+            away.waiting.push(resume);
+            signal?.addEventListener("abort", abort, { once: true });
           });
         }
         if (signal?.aborted || sends?.() === false)
-          throw new Error("The home did not take the event.");
+          throw new WorkRequestAbortedError(false, "The home did not take the event.");
+        if (channel === "inf:work:browser-slot-queued") {
+          const [{ task, once }] = workRequests[channel].request.parse(args);
+          return { queued: home.slotQueued(task, once) };
+        }
+        if (channel !== "inf:work:browser-event") return;
+        const [{ task, event }] = workRequests[channel].request.parse(args);
         home.heardEvent("work", task, event);
+        return event.kind === "slot"
+          ? { ok: true, queued: home.slotQueued(task, event.once) }
+          : { ok: true };
       },
       homeChanges: changes,
       log: () => {},

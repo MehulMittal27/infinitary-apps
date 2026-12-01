@@ -63,6 +63,7 @@ export function startTaskBrowsers(options: {
       done(cardStack()?.cardActions.browserSlot(taskId, slot) ?? false);
       return false;
     },
+    slotQueued: (taskId, once) => cardStack()?.cardActions.browserSlotQueued(taskId, once) ?? false,
     // A stopped page is kept in its task's folder, so a restart can open it again.
     kept: keptPagesIn((taskId) => join(paths.crewmatesDir, taskId)),
     // A page's saved start, beside it, run when nothing answers there.
@@ -89,6 +90,8 @@ export function startTaskBrowsers(options: {
     onUnanswered: (taskId, unanswered) =>
       cardStack()?.cardActions.pageUnanswered(taskId, unanswered),
     onSlot: (taskId, slot) => cardStack()?.cardActions.browserSlot(taskId, slot) ?? false,
+    onSlotQueued: (taskId, once) =>
+      cardStack()?.cardActions.browserSlotQueued(taskId, once) ?? false,
   });
   // A change takes effect at once in every open browser, here and on each computer that runs work.
   privateSites.onChange((sites) => {
@@ -140,8 +143,10 @@ export async function openTaskChannel(options: {
         taskCommands?.revoke(taskId);
       }
       for (const taskId of change.taskIds) {
-        // A waiting task that moved to another computer leaves this one's line.
-        if (browsers?.isWaiting(taskId) && tasks.get(taskId)?.deviceId) browsers.leaveLine(taskId);
+        if (tasks.get(taskId)?.deviceId) {
+          taskCommands?.revoke(taskId);
+          browsers?.leaveLine(taskId);
+        }
         // A browser stopped before the close still has a page Open again would
         // start, so its close is heard too; only one the close already ended is not.
         const fact = browsers?.fact(taskId);

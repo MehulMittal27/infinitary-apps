@@ -374,11 +374,11 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>one</key>
-      <string>Ya hay %1$ld navegador de tareas abierto o abriéndose en este equipo. Detén uno y vuelve a pulsar el botón.</string>
+      <string>Ya hay %1$ld navegador de tareas abierto o abriéndose %2$@. Detén uno y vuelve a pulsar el botón.</string>
       <key>other</key>
-      <string>Ya hay %1$ld navegadores de tareas abiertos o abriéndose en este equipo. Detén uno y vuelve a pulsar el botón.</string>
+      <string>Ya hay %1$ld navegadores de tareas abiertos o abriéndose %2$@. Detén uno y vuelve a pulsar el botón.</string>
       <key>many</key>
-      <string>Ya hay %1$ld navegadores de tareas abiertos o abriéndose en este equipo. Detén uno y vuelve a pulsar el botón.</string>
+      <string>Ya hay %1$ld navegadores de tareas abiertos o abriéndose %2$@. Detén uno y vuelve a pulsar el botón.</string>
     </dict>
   </dict>
   <key>cardBrowserCapacityReopen</key>
@@ -392,11 +392,11 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>one</key>
-      <string>Ya hay %1$ld navegador de tareas abierto o abriéndose en este equipo. Detén uno y vuelve a abrir este.</string>
+      <string>Ya hay %1$ld navegador de tareas abierto o abriéndose %2$@. Detén uno y vuelve a abrir este.</string>
       <key>other</key>
-      <string>Ya hay %1$ld navegadores de tareas abiertos o abriéndose en este equipo. Detén uno y vuelve a abrir este.</string>
+      <string>Ya hay %1$ld navegadores de tareas abiertos o abriéndose %2$@. Detén uno y vuelve a abrir este.</string>
       <key>many</key>
-      <string>Ya hay %1$ld navegadores de tareas abiertos o abriéndose en este equipo. Detén uno y vuelve a abrir este.</string>
+      <string>Ya hay %1$ld navegadores de tareas abiertos o abriéndose %2$@. Detén uno y vuelve a abrir este.</string>
     </dict>
   </dict>
   <key>cardCarriedNotes</key>

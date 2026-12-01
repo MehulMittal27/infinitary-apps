@@ -43,20 +43,28 @@ Each computer keeps its own first-come wait list (`SlotLine`, `src/core/browser/
 A refused crewmate open joins it once; asking again keeps the same place.
 The place and its wake identity are saved as `waiting.since` and `waiting.once` in that task's existing `browser.json`; a failed save promises no wake.
 When a browser stops, the oldest waiting task receives one durable `browser-slot` wake through its normal inbox, named by `once` for deduplication.
-The task leaves the list after durable delivery is acknowledged; another refusal then puts it at the end again.
-Before acknowledgement, duplicate refusals keep the original place and name, even if the notification was selected but unsent or its enqueue failed.
+Confirmed durable inbox commit removes the place; another refusal then puts the task at the end again.
+A refused retry reads the existing inbox receipt first, so a notified task may rejoin while its old acknowledgement is delayed.
+An available browser is admitted without awaiting that receipt; only a refused retry needs it.
+While delivery is unconfirmed, duplicate refusals keep the original place and name, including a selected but unsent notification or a failed enqueue.
+Notification delivery is serial in saved order: a rejected oldest enqueue cannot let a younger notification commit first; browser admission remains independent.
 No capacity is reserved and there is no deadline: another task or the captain may open first.
 The wake says a browser became available, not that one is guaranteed to remain free.
 The limit stays four, including browsers still opening; admission checks and starts are atomic, and nothing is stopped to make room.
 Closing or moving a waiting task removes its place and cancels its pending notification request; a successful open does too.
-If its notification opportunity remains unspent and capacity is still free, the next eligible waiter is notified without another browser stopping.
+Only if delivery is confirmed unsent, its notification opportunity remains unspent and capacity is still free, the next eligible waiter is notified without another browser stopping.
 A restart closes every browser, so the owner restores saved places and notifies those tasks in order.
-A computer that runs work sends the event only to a home listing `browser-slot-wake`; an older home gets no event and no promise of a wake.
+A computer that runs work sends the event only to a home listing both `browser-slot-wake` and `browser-notification-receipt`; an older home gets no event and no promise of a wake.
+A refused retry across an incompatible reconnect returns without sending an unsupported receipt read; its saved owed notification stays for recovery.
 An owed notification retains its saved once-name across reconnect and owner restart, including a restart after inbox commit but before acknowledgement.
 An older saved place without a name derives one from its task and saved join time.
 A failed enqueue leaves the task idle and its place intact; each owner retries through the ordinary notification path on its existing ticker, with no further browser action needed.
-The saved place remains until the home acknowledges the notification; reconnect never rereads the full task list after the initial restore.
+The saved place remains until the owner confirms the inbox commit by receipt or acknowledgement; reconnect never rereads the full task list after the initial restore.
 This notification uses ordinary model input: there are no offer markers, expiry projections, provider hooks or summary changes.
+A source move revokes the old computer’s command grant and closes its wait fence even when a pending first open has created no browser or saved place yet.
+
+Capacity refusals on the project-page strip and Open again carry a typed count and place alongside their English fallback.
+The work-computer adapter names its own place before the controlling view names the home; each view words the fact in its chosen language.
 
 ## Where a page may go
 

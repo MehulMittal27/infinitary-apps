@@ -1,4 +1,5 @@
-import { HERE } from "@shared/deviceNames";
+import { HERE, placesAs } from "@shared/deviceNames";
+import { englishOf } from "@shared/i18n/said";
 import type { InvokeRequest, InvokeResponse } from "@shared/ipc";
 import type {
   ComputerSignIns,
@@ -99,6 +100,7 @@ export type PlacedBrowsersOptions = {
   onUnanswered?: (taskId: string, unanswered: PageUnanswered) => void;
   /** False means the home did not durably queue the notification, so its sender keeps the place. */
   onSlot?: (taskId: string, slot: BrowserSlot) => boolean | undefined;
+  onSlotQueued?: (taskId: string, once: string) => boolean;
   now?: () => number;
   log?: (line: string) => void;
 };
@@ -175,14 +177,16 @@ export class PlacedBrowsers implements PlacedBrowserSink {
         });
         return;
       case "slot":
-        if (this.options.onSlot?.(task, { once: event.once }) === false) {
-          throw new Error("The browser notification could not be queued.");
-        }
+        this.options.onSlot?.(task, { once: event.once });
         return;
       case "sign-in":
         // A retired copy from an older computer: nothing on this Mac keeps one.
         return;
     }
+  }
+
+  slotQueued(taskId: string, once: string): boolean {
+    return this.options.onSlotQueued?.(taskId, once) ?? false;
   }
 
   /** An open browser there carries that computer's name, so its kept-profile words name where a sign-in stays. */
@@ -602,8 +606,12 @@ export class PlacedBrowsers implements PlacedBrowserSink {
     channel: C,
     fields: Omit<BrowserOrderRequest<C>[0], "task">,
   ): Promise<TaskBrowserCommandResult> {
+    const deviceId = this.options.deviceOf(taskId);
     const answer = (await this.order(taskId, channel, fields)) as TaskBrowserCommandResult;
-    return answer.ok ? { ok: true } : { ok: false, text: answer.text };
+    if (answer.ok) return { ok: true };
+    if (!answer.said || !deviceId) return answer;
+    const said = placesAs(answer.said, this.options.nameOf(deviceId));
+    return { ...answer, said, text: englishOf(said) || answer.text };
   }
 
   /** An order whose answer nobody waits for: what a view watches, and a close. */
@@ -714,7 +722,9 @@ export class HomeBrowsers {
   async openPage(
     taskId: string,
     page: ProjectPage,
-  ): Promise<{ ok: true; handle: TaskBrowserHandle } | { ok: false; text: string }> {
+  ): Promise<
+    { ok: true; handle: TaskBrowserHandle } | Extract<TaskBrowserCommandResult, { ok: false }>
+  > {
     if (this.there.holds(taskId)) {
       return {
         ok: false,

@@ -1,5 +1,6 @@
 import type { LiveAttachment } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
+import { type Said, wordedLine } from "@shared/i18n/said";
 import { PAGE_ATTACHMENT_WORDS } from "@shared/projectPage";
 import { type AttachmentStanding, attachmentStanding, canOpenAgain } from "@shared/taskBrowser";
 import { browserLineOf, type TaskBrowserLine } from "@shared/taskFacts";
@@ -195,7 +196,11 @@ function PageAttachment({
   cardId: string;
   attachment: Extract<LiveAttachment, { kind: "page" }>;
 }) {
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusalResult, setRefusal] = useState<string | { text: string; said?: Said } | null>(null);
+  const refusal =
+    typeof refusalResult === "object" && refusalResult !== null
+      ? wordedLine(refusalResult)
+      : refusalResult;
   const [opening, setOpening] = useState(false);
   const open = () => {
     setOpening(true);
@@ -203,7 +208,9 @@ function PageAttachment({
       .openPage(cardId)
       .then(
         (answer) => {
-          setRefusal(answer.refusal ?? null);
+          setRefusal(
+            answer.refusal === undefined ? null : { text: answer.refusal, said: answer.said },
+          );
           if (answer.browser) {
             useShellStore
               .getState()

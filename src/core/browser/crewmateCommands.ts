@@ -472,16 +472,24 @@ export class CrewmateCommands {
     }
     // The list as it stands now: one the captain just allowed opens at once.
     await this.core.readSites(taskId);
-    // Nothing is awaited from here to the slot, so a closed task takes none and no place in line.
     if (closedSince()) return refused(CLOSED_BEFORE_OPEN);
-    const check = checkOpenable(input.url as string, (host) => this.core.listed(host));
+    const address = input.url as string;
+    let check = checkOpenable(address, (host) => this.core.listed(host));
     if (!check.ok) return refused(check.reason);
     let browser = this.core.browsers.get(taskId);
     // The site the captain already reads, when this page is on another one.
     const site = browser ? siteOf(addressOf(browser, browser.current)) : undefined;
     let fresh = "";
     if (!browser) {
-      const slot = this.core.slots.take(taskId);
+      let slot = this.core.slots.take(taskId);
+      if (typeof slot === "string") {
+        // A receipt distinguishes refused retries; it must never delay an available browser.
+        await this.core.slots.confirmWake(taskId);
+        if (closedSince()) return refused(CLOSED_BEFORE_OPEN);
+        check = checkOpenable(address, (host) => this.core.listed(host));
+        if (!check.ok) return refused(check.reason);
+        slot = this.core.slots.take(taskId);
+      }
       if (typeof slot === "string") {
         const line = this.core.slots.join(taskId);
         const count = NUMBER_WORDS[this.core.max] ?? String(this.core.max);

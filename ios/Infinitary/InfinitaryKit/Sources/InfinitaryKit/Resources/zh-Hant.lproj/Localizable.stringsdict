@@ -294,7 +294,7 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>other</key>
-      <string>這台電腦上已有 %1$ld 個任務瀏覽器開啟或正在開啟。停止其中一個，再按一次按鈕。</string>
+      <string>%2$@已有 %1$ld 個任務瀏覽器開啟或正在開啟。停止其中一個，再按一次按鈕。</string>
     </dict>
   </dict>
   <key>cardBrowserCapacityReopen</key>
@@ -308,7 +308,7 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>other</key>
-      <string>這台電腦上已有 %1$ld 個任務瀏覽器開啟或正在開啟。停止其中一個，再重新開啟此瀏覽器。</string>
+      <string>%2$@已有 %1$ld 個任務瀏覽器開啟或正在開啟。停止其中一個，再重新開啟此瀏覽器。</string>
     </dict>
   </dict>
   <key>cardCarriedNotes</key>

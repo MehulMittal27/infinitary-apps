@@ -141,6 +141,52 @@ describe("a closed task's browser", () => {
     expect(slots.map((wake) => wake.taskId)).toEqual(["t6"]);
   });
 
+  it("revokes the source grant and fences a first open overtaken by a move", async () => {
+    const list = gate();
+    const h = await wired({
+      commands: true,
+      privateSites: async () => {
+        await list.wait();
+        return [];
+      },
+    });
+    for (const id of ["t1", "t2", "t3", "t4", "t5"]) h.status.set(id, "active");
+    for (const id of ["t1", "t2", "t3", "t4"]) await h.browsers.forTask(id).navigate(APP);
+    h.channel?.grant("t5", {});
+    list.hold();
+    const pending = h.browsers.forTask("t5").navigate(APP);
+    await flush();
+    h.moved.set("t5", "work");
+    h.change("t5");
+    expect(h.channel?.granted("t5")).toBe(false);
+    list.release();
+    expect((await pending).text).toBe("This task closed, so no browser opens for it.");
+    expect(h.browsers.isWaiting("t5")).toBe(false);
+    h.browsers.stopByCaptain("t1");
+    expect(h.slots).toEqual([]);
+  });
+
+  it("fences an opening browser on a move but preserves the captain's project page", async () => {
+    const page = gate();
+    const h = await wired({ commands: true, serve, opening: page.wait });
+    for (const id of ["t1", "t2"]) h.status.set(id, "active");
+    h.channel?.grant("t1", {});
+    page.hold();
+    const pending = h.browsers.forTask("t1").navigate(APP);
+    await flush();
+    h.moved.set("t1", "work");
+    h.change("t1");
+    page.release();
+    await pending;
+    expect(h.browsers.isOpen("t1")).toBe(false);
+    expect(h.pages.at(-1)?.closed).toBe(true);
+    expect((await h.browsers.openPage("t2", PAGE)).ok).toBe(true);
+    h.moved.set("t2", "work");
+    h.change("t2");
+    expect(h.browsers.isOpen("t2")).toBe(true);
+    expect(h.pages.at(-1)?.closed).toBe(false);
+  });
+
   it("still open at the close stops and cannot be opened again", async () => {
     const { browsers, status, close } = await wired();
     status.set("t3", "active");

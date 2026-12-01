@@ -1,4 +1,5 @@
 import * as m from "@shared/i18n/messages.generated";
+import { type Said, wordedLine } from "@shared/i18n/said";
 import type { KeySystem } from "@shared/platform";
 import {
   ALLOW_ONCE_LABEL,
@@ -743,7 +744,11 @@ export function TaskBrowserView({
   const [unreadable, setUnreadable] = useState(false);
   const [fit, setFit] = useState(true);
   /** Why Open again could not open one now; cleared by the next try. */
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusalResult, setRefusal] = useState<string | { text: string; said?: Said } | null>(null);
+  const refusal =
+    typeof refusalResult === "object" && refusalResult !== null
+      ? wordedLine(refusalResult)
+      : refusalResult;
   const [opening, setOpening] = useState(false);
   const [saveWarning, setSaveWarning] = useState<string | null>(null);
   /** The rule the captain picked for the shown site, by the site it was picked for. */
@@ -942,7 +947,7 @@ export function TaskBrowserView({
       setRefusal(null);
       try {
         const result = await window.infinitary.browser.reopen(taskId);
-        if (!result.ok) setRefusal(result.text);
+        if (!result.ok) setRefusal(result);
       } catch {
         setRefusal(m.cardBrowserOpenFailed({ place: place.This }));
       } finally {
@@ -1016,7 +1021,7 @@ export function TaskBrowserView({
       : null;
   const stop = async () => {
     const result = await window.infinitary.browser.stop(taskId).catch(() => null);
-    if (result && !result.ok) setRefusal(result.text);
+    if (result && !result.ok) setRefusal(result);
   };
   const handOver = async (which: "take" | "return") => {
     if (!handle) return;
@@ -1042,7 +1047,7 @@ export function TaskBrowserView({
               ...(words ? { words } : {}),
             })
           : await window.infinitary.browser.take(taskId, handle);
-      if (!result.ok) setRefusal(result.text);
+      if (!result.ok) setRefusal(result);
       else {
         if (which === "return" && words && docked?.handoff)
           useShellStore.getState().setReplyDraft(docked.cardId, "");
@@ -1071,7 +1076,7 @@ export function TaskBrowserView({
           void window.infinitary.browser
             .input(taskId, { kind: "go", go })
             .then((result) => {
-              if (!result.ok) setRefusal(result.text);
+              if (!result.ok) setRefusal(result);
             })
             .catch(() => undefined);
         }}
@@ -1142,7 +1147,7 @@ export function TaskBrowserView({
     setRefusal(null);
     try {
       const result = await window.infinitary.browser.ask(taskId, handle, ask.id, answer);
-      if (!result.ok) setRefusal(result.text);
+      if (!result.ok) setRefusal(result);
     } catch {
       setRefusal(ASK_FAILED_WORDS);
     } finally {

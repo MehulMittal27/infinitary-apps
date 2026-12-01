@@ -57,11 +57,11 @@
   "cardBrowserBlockedPrivate": "Infinitary がプライベートネットワーク上のアドレス {site} をブロックしました。タスクのブラウザーは、プライベートなサイトに名前でだけ届きます。その名前を設定で許可してください。",
   "cardBrowserCapacityProject": {
     "plural": "count",
-    "other": "このコンピューターでは、タスク用ブラウザーがすでに{count}個開いているか、起動中です。1つ停止してから、もう一度ボタンを押してください。"
+    "other": "{place}は、タスク用ブラウザーがすでに{count}個開いているか、起動中です。1つ停止してから、もう一度ボタンを押してください。"
   },
   "cardBrowserCapacityReopen": {
     "plural": "count",
-    "other": "このコンピューターでは、タスク用ブラウザーがすでに{count}個開いているか、起動中です。1つ停止してから、もう一度これを開いてください。"
+    "other": "{place}は、タスク用ブラウザーがすでに{count}個開いているか、起動中です。1つ停止してから、もう一度これを開いてください。"
   },
   "cardBrowserCopyAddress": "ページのアドレスをコピー",
   "cardBrowserFit": "合わせる",
