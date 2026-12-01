@@ -22,6 +22,9 @@ export type SettingSearchContext = {
   renderedSections: readonly string[];
   inbox: boolean;
   outsideData: boolean;
+  outsideWords: readonly string[];
+  usageConnection: boolean;
+  homeUpdate: boolean;
 };
 
 export type SettingSearchTarget = {
@@ -140,7 +143,8 @@ export const SETTING_SEARCH_TARGETS: readonly SettingSearchTarget[] = [
     section: "general",
     label: m.settingsHomeUpdateSearchLabel,
     sectionLabel: m.panelSettingsGeneral,
-    offered: (c) => c.remote && c.homeUpdates,
+    searchWords: () => [m.viewHomeUpdateRow({ name: "" })],
+    offered: (c) => c.remote && c.homeUpdates && c.homeUpdate,
   },
   {
     id: "size",
@@ -278,6 +282,7 @@ export const SETTING_SEARCH_TARGETS: readonly SettingSearchTarget[] = [
     section: "subscriptions",
     label: m.settingsGeneralFirstMateModel,
     sectionLabel: m.panelSettingsIntelligence,
+    searchWords: () => [m.settingsGeneralFirstMateModelAccount()],
   },
   {
     id: "cost-limit",
@@ -303,6 +308,7 @@ export const SETTING_SEARCH_TARGETS: readonly SettingSearchTarget[] = [
     section: "subscriptions",
     label: m.settingsUsageConnectionTitle,
     sectionLabel: m.panelSettingsIntelligence,
+    offered: (c) => c.usageConnection,
   },
   {
     id: "delete-inbox-notes",
@@ -335,7 +341,11 @@ export function settingSearchRows(query: string, context: SettingSearchContext) 
     if (target.offered && !target.offered(context)) return [];
     const label = target.label();
     const panel = target.sectionLabel();
-    const words = [panel, ...(target.searchWords?.() ?? [])];
+    const words = [
+      panel,
+      ...(target.searchWords?.() ?? []),
+      ...(target.id === "delete-outside-data" ? context.outsideWords : []),
+    ];
     if (currentLanguage() !== SOURCE_LANGUAGE) {
       words.push(
         ...inLanguage(SOURCE_LANGUAGE, () => [

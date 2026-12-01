@@ -148,6 +148,10 @@ export class IntegrationsService {
     );
   }
 
+  hasInbox(): boolean {
+    return this.options.bindings.find((binding) => binding.kind === "inbox")?.present?.() ?? false;
+  }
+
   view(): IntegrationsView {
     const rows = this.rows();
     const connected = new Set(rows.map((row) => row.binding.kind));

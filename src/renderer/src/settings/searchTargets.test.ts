@@ -1,4 +1,5 @@
 import { setCurrentLanguage } from "@shared/i18n/current";
+import * as m from "@shared/i18n/messages.generated";
 import { afterEach, describe, expect, it } from "vitest";
 import { settingSearchRows } from "./searchTargets";
 
@@ -37,6 +38,9 @@ const desktop = {
   ],
   inbox: false,
   outsideData: false,
+  outsideWords: [],
+  usageConnection: true,
+  homeUpdate: true,
 };
 const search = (query: string) => settingSearchRows(query, desktop);
 
@@ -46,11 +50,11 @@ describe("setting search (captain's settings search request)", () => {
   it("finds the requested settings with their sections", () => {
     expect(search("summarize").map((row) => [row.setting.id, row.panel])).toContainEqual([
       "summary-point",
-      "Intelligence",
+      m.panelSettingsIntelligence(),
     ]);
     expect(search("theme").map((row) => [row.setting.id, row.panel])).toContainEqual([
       "theme",
-      "Appearance",
+      m.panelSettingsAppearance(),
     ]);
     expect(search("spending limit").map((row) => row.setting.id)).toContain("cost-limit");
     expect(search("spending unrelated")).toEqual([]);
@@ -60,6 +64,40 @@ describe("setting search (captain's settings search request)", () => {
     setCurrentLanguage("de");
     expect(search("Ausgabenlimit").map((row) => row.setting.id)).toContain("cost-limit");
     expect(search("spending limit").map((row) => row.setting.id)).toContain("cost-limit");
+  });
+
+  it("finds fixed row wording (maintainer review)", () => {
+    expect(search("First mate model and account").map((row) => row.setting.id)).toContain(
+      "firstmate-model",
+    );
+    expect(
+      settingSearchRows("Delete Google content", {
+        ...desktop,
+        outsideData: true,
+        outsideWords: ["Google content"],
+      }).map((row) => row.setting.id),
+    ).toContain("delete-outside-data");
+    expect(
+      settingSearchRows("Infinitary on", { ...desktop, remote: true, homeUpdates: true }).map(
+        (row) => row.setting.id,
+      ),
+    ).toContain("home-update");
+  });
+
+  it("does not offer rows whose availability reads failed (maintainer review)", () => {
+    expect(
+      settingSearchRows("usage reporting", { ...desktop, usageConnection: false }).map(
+        (row) => row.setting.id,
+      ),
+    ).not.toContain("usage-connection");
+    expect(
+      settingSearchRows("Infinitary on", {
+        ...desktop,
+        remote: true,
+        homeUpdates: true,
+        homeUpdate: false,
+      }).map((row) => row.setting.id),
+    ).not.toContain("home-update");
   });
 
   it("does not offer settings absent for the current computer", () => {

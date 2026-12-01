@@ -501,6 +501,7 @@ export function openSettingRow(section: string, id: string): void {
   const press = pressesSoFar();
   const selector = `[data-settings-section="${CSS.escape(section)}"] [data-setting="${CSS.escape(id)}"]`;
   let frame: number | undefined;
+  let stopTaken: (() => void) | undefined;
   const observer = new MutationObserver(tryFocus);
   const unsubscribe = useShellStore.subscribe((state) => {
     if (state.view !== "settings") cancel();
@@ -511,6 +512,7 @@ export function openSettingRow(section: string, id: string): void {
     unsubscribe();
     window.removeEventListener("pointerdown", cancel, true);
     window.removeEventListener("keydown", cancel, true);
+    stopTaken?.();
     if (cancelSettingFocus === cancel) cancelSettingFocus = undefined;
   }
   function tryFocus() {
@@ -539,6 +541,7 @@ export function openSettingRow(section: string, id: string): void {
     if (cancelSettingFocus !== cancel) return;
     window.addEventListener("pointerdown", cancel, true);
     window.addEventListener("keydown", cancel, true);
+    stopTaken = window.infinitary.keyboard.onTaken(cancel);
     tryFocus();
   });
 }

@@ -1,6 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePresence } from "../ambient/presence";
 import { crewOrbit } from "../character/crew/crewSignal";
 import { Input, KeyCap } from "../design";
@@ -10,7 +10,7 @@ import { usePopoverPresence } from "../design/motion";
 import { sectionWaitsForUpdate } from "../devices/viewWords";
 import { pluginHost, useContributions } from "../plugins/host";
 import { sectionsFor, useOfferedSections } from "../settings/SettingsScreen";
-import { settingSearchRows } from "../settings/searchTargets";
+import { SETTING_SEARCH_TARGETS, settingSearchRows } from "../settings/searchTargets";
 import { commandRows, stepSelection } from "./commandRows";
 import { useProjectFocus } from "./projectFocus";
 import {
@@ -69,7 +69,7 @@ function SearchPanel({
   open: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState<{ index: number; id?: string }>({ index: 0 });
   // The window as it would stand once search closes: every row is read
   // again whenever the shell changes, so a reason never goes stale.
   const shell = useShellStore();
@@ -78,20 +78,36 @@ function SearchPanel({
   const watched = usePresence((s) => s.watched);
   const desktop = thisDesktop();
   const update = useUpdateState();
-  const sections = sectionsFor(
-    useOfferedSections(useContributions(pluginHost.settingsSections)),
-    shell.thisMac,
-  );
+  const canReadHomeUpdate = shell.thisMac?.role === "view" && Boolean(shell.thisMac.homeUpdates);
+  const contributedSections = useContributions(pluginHost.settingsSections);
+  const searchableSections = useMemo(() => {
+    const ids = new Set(SETTING_SEARCH_TARGETS.map((target) => target.section));
+    return contributedSections.filter((section) => ids.has(section.id));
+  }, [contributedSections]);
+  const sections = sectionsFor(useOfferedSections(searchableSections), shell.thisMac);
   const [availability, setAvailability] = useState({
     overlay: false,
     localSeat: false,
     contribution: false,
     inbox: false,
     outsideData: false,
+    outsideWords: [] as string[],
+    usageConnection: false,
+    homeUpdate: false,
   });
   useEffect(() => {
     if (!open) return;
     let live = true;
+    setAvailability({
+      overlay: false,
+      localSeat: false,
+      contribution: false,
+      inbox: false,
+      outsideData: false,
+      outsideWords: [],
+      usageConnection: false,
+      homeUpdate: false,
+    });
     void window.infinitary.cardOverlay
       .settings()
       .then((value) => {
@@ -115,16 +131,35 @@ function SearchPanel({
           setAvailability((previous) => ({ ...previous, contribution: value.termsPublished }));
       })
       .catch(() => {});
+    let inboxChanged = false;
+    const stopIntegrations = window.infinitary.integrations.onChange((value) => {
+      inboxChanged = true;
+      if (live)
+        setAvailability((previous) => ({
+          ...previous,
+          inbox: value.integrations.some((integration) => integration.kind === "inbox"),
+        }));
+    });
     void window.infinitary.integrations
-      .list()
-      .then((value) => {
-        if (live)
-          setAvailability((previous) => ({
-            ...previous,
-            inbox: value.integrations.some((integration) => integration.kind === "inbox"),
-          }));
+      .inboxPresent()
+      .then((inbox) => {
+        if (live && !inboxChanged) setAvailability((previous) => ({ ...previous, inbox }));
       })
       .catch(() => {});
+    void window.infinitary.settings
+      .getUsageConnection()
+      .then(() => {
+        if (live) setAvailability((previous) => ({ ...previous, usageConnection: true }));
+      })
+      .catch(() => {});
+    if (canReadHomeUpdate) {
+      void window.infinitary.update.home
+        .status()
+        .then((value) => {
+          if (live) setAvailability((previous) => ({ ...previous, homeUpdate: Boolean(value) }));
+        })
+        .catch(() => {});
+    }
     void window.infinitary.retention
       .scope()
       .then((value) => {
@@ -132,6 +167,7 @@ function SearchPanel({
           setAvailability((previous) => ({
             ...previous,
             outsideData: (value.kept?.length ?? 0) > 0,
+            outsideWords: value.kept?.map((kind) => kind.what) ?? [],
           }));
       })
       .catch(() => {});
@@ -142,8 +178,9 @@ function SearchPanel({
     return () => {
       live = false;
       stop();
+      stopIntegrations();
     };
-  }, [open]);
+  }, [open, canReadHomeUpdate]);
   const commands = commandRows(
     query,
     (id) => windowCommandRefusal(id, { ...shell, commandSearchOpen: false }),
@@ -180,8 +217,17 @@ function SearchPanel({
         .map((section) => section.id),
     }),
   ];
-  const at = rows.length === 0 ? -1 : Math.min(selected, rows.length - 1);
+  const selectedAt = selected.id ? rows.findIndex((row) => row.id === selected.id) : -1;
+  const at =
+    rows.length === 0
+      ? -1
+      : selectedAt >= 0
+        ? selectedAt
+        : Math.min(selected.index, rows.length - 1);
   const chosen = at >= 0 ? rows[at] : undefined;
+  useLayoutEffect(() => {
+    if (chosen && chosen.id !== selected.id) setSelected({ index: at, id: chosen.id });
+  }, [at, chosen, selected.id]);
   const listId = useId();
   const optionId = (index: number) => `${listId}-${index}`;
   const field = useRef<HTMLDivElement>(null);
@@ -193,7 +239,7 @@ function SearchPanel({
   useLayoutEffect(() => {
     if (!open) return;
     setQuery("");
-    setSelected(0);
+    setSelected({ index: 0 });
   }, [open]);
   useEffect(() => {
     if (open) field.current?.querySelector("input")?.focus({ preventScroll: true });
@@ -246,13 +292,19 @@ function SearchPanel({
           // From the selection as it stands, never as it was last drawn, so
           // two presses that arrive between draws move it twice.
           const step = event.key === "ArrowDown" ? 1 : -1;
-          setSelected((current) =>
-            stepSelection(
+          setSelected((current) => {
+            const previous = current.id ? list.findIndex((row) => row.id === current.id) : -1;
+            const index = stepSelection(
               list.length,
-              list.length === 0 ? -1 : Math.min(current, list.length - 1),
+              previous >= 0
+                ? previous
+                : list.length === 0
+                  ? -1
+                  : Math.min(current.index, list.length - 1),
               step,
-            ),
-          );
+            );
+            return { index, id: list[index]?.id };
+          });
           break;
         }
         case "Enter":
@@ -317,7 +369,7 @@ function SearchPanel({
           value={query}
           onChange={(event) => {
             setQuery(event.currentTarget.value);
-            setSelected(0);
+            setSelected({ index: 0 });
           }}
         />
       </div>
@@ -363,7 +415,7 @@ function SearchPanel({
               aria-label={row.panel === undefined ? undefined : `${row.panel}: ${row.label}`}
               data-command={row.id}
               onPointerMove={() => {
-                if (index !== at) setSelected(index);
+                if (index !== at) setSelected({ index, id: row.id });
               }}
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => choose(index)}
