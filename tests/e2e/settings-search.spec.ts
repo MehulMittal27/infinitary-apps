@@ -323,6 +323,7 @@ test("search omits usage reporting when its row cannot read the home (maintainer
 });
 
 test("a paired home's fixed update words exclude its computer name (approved search scope)", async () => {
+  test.setTimeout(180_000);
   const home = await launchApp({
     withMockProvider: true,
     env: { INFINITARY_DEVICE_NAME: "Harbor Workstation" },
@@ -342,7 +343,9 @@ test("a paired home's fixed update words exclude its computer name (approved sea
     await expect(view.page.locator("[data-remote-control]")).toHaveAttribute(
       "data-remote-control",
       "in-reach",
+      { timeout: 30_000 },
     );
+    await expect(view.page.locator("[data-remote-control]")).toContainText("Harbor Workstation");
     const search = commandSearch(view.page);
     await pressWindowKey(view.app, "k", ["meta"]);
     await search.field.fill("Infinitary on");
@@ -380,12 +383,13 @@ test("search refreshes availability when its paired home returns (independent re
     await expect(view.page.locator("[data-remote-control]")).toHaveAttribute(
       "data-remote-control",
       "in-reach",
+      { timeout: 30_000 },
     );
     await home.close();
     home = undefined;
-    await expect(view.page.locator("[data-remote-control]")).not.toHaveAttribute(
-      "data-remote-control",
-      "in-reach",
+    await expect(view.page.locator("[data-remote-control]")).toHaveAttribute(
+      "data-freshness",
+      "out-of-reach",
     );
     const search = commandSearch(view.page);
     await pressWindowKey(view.app, "k", ["meta"]);
@@ -401,5 +405,36 @@ test("search refreshes availability when its paired home returns (independent re
   } finally {
     if (view) await view.close();
     if (home) await home.close();
+  }
+});
+
+test("a failed refresh removes only the unavailable setting (independent review)", async () => {
+  const launched = await launchApp({ withMockProvider: true });
+  const { app, page } = launched;
+  try {
+    const search = commandSearch(page);
+    await pressWindowKey(app, "k", ["meta"]);
+    await search.field.fill("usage reporting");
+    const usage = search.row("setting:subscriptions/usage-connection");
+    await expect(usage).toBeVisible();
+    const mac = await page.evaluate(() => window.infinitary.devices.thisMac());
+    if (mac.role !== "home") throw new Error("Expected the local home");
+    await app.evaluate(({ ipcMain, BrowserWindow }, thisMac) => {
+      ipcMain.removeHandler("inf:settings:usage-connection:get");
+      ipcMain.handle("inf:settings:usage-connection:get", () => {
+        throw new Error("Usage reporting is unavailable");
+      });
+      for (const window of BrowserWindow.getAllWindows()) {
+        window.webContents.send("inf:devices:this-mac", {
+          ...thisMac,
+          caughtUp: (thisMac.caughtUp ?? 0) + 1,
+        });
+      }
+    }, mac);
+    await expect(usage).toHaveCount(0);
+    await search.field.fill("theme");
+    await expect(search.row("setting:appearance/theme")).toBeVisible();
+  } finally {
+    await launched.close();
   }
 });

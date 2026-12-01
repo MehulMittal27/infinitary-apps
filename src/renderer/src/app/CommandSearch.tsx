@@ -113,29 +113,42 @@ function SearchPanel({
   useEffect(() => {
     if (!open) return;
     let live = true;
+    let overlayChanged = false;
+    const stop = window.infinitary.cardOverlay.onSettings((value) => {
+      overlayChanged = true;
+      if (live)
+        setAvailability((previous) => ({ ...previous, overlay: value.problem !== "unsupported" }));
+    });
     void window.infinitary.cardOverlay
       .settings()
       .then((value) => {
-        if (live)
+        if (live && !overlayChanged)
           setAvailability((previous) => ({
             ...previous,
             overlay: value.problem !== "unsupported",
           }));
       })
-      .catch(() => {});
+      .catch(() => {
+        if (live && !overlayChanged)
+          setAvailability((previous) => ({ ...previous, overlay: false }));
+      });
     void window.infinitary.settings
       .getLocalOrchestrator()
       .then((value) => {
         if (live) setAvailability((previous) => ({ ...previous, localSeat: value.available }));
       })
-      .catch(() => {});
+      .catch(() => {
+        if (live) setAvailability((previous) => ({ ...previous, localSeat: false }));
+      });
     void window.infinitary.settings
       .getSharing()
       .then((value) => {
         if (live)
           setAvailability((previous) => ({ ...previous, contribution: value.termsPublished }));
       })
-      .catch(() => {});
+      .catch(() => {
+        if (live) setAvailability((previous) => ({ ...previous, contribution: false }));
+      });
     let inboxChanged = false;
     const stopIntegrations = window.infinitary.integrations.onChange((value) => {
       inboxChanged = true;
@@ -150,20 +163,26 @@ function SearchPanel({
       .then((inbox) => {
         if (live && !inboxChanged) setAvailability((previous) => ({ ...previous, inbox }));
       })
-      .catch(() => {});
+      .catch(() => {
+        if (live && !inboxChanged) setAvailability((previous) => ({ ...previous, inbox: false }));
+      });
     void window.infinitary.settings
       .getUsageConnection()
       .then(() => {
         if (live) setAvailability((previous) => ({ ...previous, usageConnection: true }));
       })
-      .catch(() => {});
+      .catch(() => {
+        if (live) setAvailability((previous) => ({ ...previous, usageConnection: false }));
+      });
     if (canReadHomeUpdate) {
       void window.infinitary.update.home
         .status()
         .then((value) => {
           if (live) setAvailability((previous) => ({ ...previous, homeUpdate: Boolean(value) }));
         })
-        .catch(() => {});
+        .catch(() => {
+          if (live) setAvailability((previous) => ({ ...previous, homeUpdate: false }));
+        });
     }
     void window.infinitary.retention
       .scope()
@@ -175,11 +194,10 @@ function SearchPanel({
             outsideWords: value.kept?.map((kind) => kind.what) ?? [],
           }));
       })
-      .catch(() => {});
-    const stop = window.infinitary.cardOverlay.onSettings((value) => {
-      if (live)
-        setAvailability((previous) => ({ ...previous, overlay: value.problem !== "unsupported" }));
-    });
+      .catch(() => {
+        if (live)
+          setAvailability((previous) => ({ ...previous, outsideData: false, outsideWords: [] }));
+      });
     return () => {
       live = false;
       stop();
