@@ -6,7 +6,6 @@ import { providerOutageFold, type TypedFailure } from "@shared/plainProblem";
 import type { DecisionRecord, InterruptEventData, SteerEventData } from "@shared/provenance";
 import type { IntelligenceBucket } from "@shared/quota";
 import { type KeptRecoveryWay, recoveryWay, type WorkWait } from "@shared/recovery";
-import type { FirstReleaseReport } from "@shared/taskRelease";
 import type { HandoverFile } from "@shared/work";
 import { redactObserveText } from "../observe/redact";
 import { capWithOverflow, MESSAGE_EXCERPT_LIMIT } from "../overflow";
@@ -46,7 +45,6 @@ export type RelayedCaptainWords = { from: string } & RelayedWords;
 export type ReportDeclaration = {
   /** Explicit individually correlated answers, saved immediately by the inbox owner. */
   responses?: CrewResponse[];
-  firstRelease?: FirstReleaseReport;
   workWait?: WorkWait;
   recoveryWays?: KeptRecoveryWay[];
   validation?: KeptValidationInput;
@@ -261,6 +259,11 @@ export class TaskTurns {
     return inboxIds.every((row) => nudged.has(row));
   }
 
+  /** Who sent the steer that rode this inbox row, if a steer did (`wakeKindOf`). */
+  steerSender(id: string, inboxId: number): string | undefined {
+    return this.writer.events.steerSender(id, inboxId);
+  }
+
   /** Which of these inbox rows carry steers the lane kept for the task's next turn, not yet named delivered. */
   queuedSteersAmong(id: string, inboxIds: readonly number[]): number[] {
     if (inboxIds.length === 0) return [];
@@ -381,7 +384,6 @@ export class TaskTurns {
             : {}),
           ...(input.declared?.captainWords ? { captainWords: input.declared.captainWords } : {}),
           ...(result ? { result } : {}),
-          ...(input.declared?.firstRelease ? { firstRelease: input.declared.firstRelease } : {}),
           ...(input.declared?.responses?.length ? { responses: input.declared.responses } : {}),
           ...(recovery.workWait ? { workWait: recovery.workWait } : {}),
           ...(recovery.recoveryWays ? { recoveryWays: recovery.recoveryWays } : {}),
@@ -492,7 +494,7 @@ export class TaskTurns {
         gate,
         // The hold owns the task's next move, as a park does: an earlier
         // check-back no longer stands (its time would read as this gate's,
-        // an unowned timer), and the ladder's rungs start over.
+        // the crewmate's own check-back), and the ladder's rungs start over.
         ...(record.delivery?.checkBack
           ? { delivery: this.writer.mergeDelivery(record, { checkBack: undefined }) }
           : {}),
@@ -574,6 +576,7 @@ export class TaskTurns {
           ...(typed?.cutOff ? { cutOff: typed.cutOff } : {}),
           ...(typed?.access ? { access: typed.access } : {}),
           ...(typed?.refused ? { refused: typed.refused } : {}),
+          ...(typed?.bypassWithheld ? { bypassWithheld: true } : {}),
           ...(retry ? { retry, feedOnce: providerOutageFold(retry.since) } : {}),
         },
       });

@@ -401,14 +401,21 @@ public struct PhoneNotice: Equatable, Sendable {
         let id = nextID
         let data = try JSONSerialization.data(withJSONObject: ["t": "invoke", "id": id, "channel": channel, "args": args])
         guard data.count <= PhoneContract.maxFrameBytes, let text = String(data: data, encoding: .utf8) else { throw PhoneError.invalidReply }
-        let answer: Data = try await withCheckedThrowingContinuation { continuation in
-            calls[id] = (changes, continuation); if waits { waitingSince[id] = Date() }
-            Task {
-                do { try await socket.send(.string(text)) }
-                catch { self.failCall(id) }
+        // A cancelled read stops waiting at once and its late answer finds no call (`result` drops it), so a caller's
+        // Cancel never waits on the computer. A change keeps waiting: its outcome is the computer's to report.
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
+                if !changes, Task.isCancelled { continuation.resume(throwing: CancellationError()); return }
+                calls[id] = (changes, continuation); if waits { waitingSince[id] = Date() }
+                Task {
+                    do { try await socket.send(.string(text)) }
+                    catch { self.failCall(id) }
+                }
             }
+        } onCancel: {
+            guard !changes else { return }
+            Task { @MainActor in self.abandonRead(id) }
         }
-        return answer
     }
 
     /// The one change a reading-only phone still sends: a message to the first mate as one plain string, the shape
@@ -618,6 +625,10 @@ public struct PhoneNotice: Equatable, Sendable {
         continuation.resume(throwing: changes ? PhoneError.unconfirmed : PhoneError.unavailable)
     }
     private func failCalls() { for id in Array(calls.keys) { failCall(id) } }
+    private func abandonRead(_ id: Int) {
+        waitingSince.removeValue(forKey: id)
+        calls.removeValue(forKey: id)?.1.resume(throwing: CancellationError())
+    }
 
     private func clearContent() {
         computers = []
@@ -1285,7 +1296,7 @@ public struct PhoneNotice: Equatable, Sendable {
                         PhoneContract.cardAnswerSkipped, PhoneContract.cardDrafts, PhoneContract.settingsCurrent,
                         PhoneContract.choiceAttachments, PhoneContract.cardAnsweredByCrewmate, PhoneContract.catchUpShown,
                         PhoneContract.removalNotice,
-                        PhoneContract.crewGrouping]]
+                        PhoneContract.crewGrouping, PhoneContract.automationSeveralTimes]]
         if let epoch { hello["cursor"] = ["epoch": epoch, "seq": sequence] }
         // Its own version, as Settings shows it, which the computer's Devices lists.
         if let version = PhoneAppVersion.forHello(Bundle.main.infoDictionary) { hello["appVersion"] = version }

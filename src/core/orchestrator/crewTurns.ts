@@ -10,9 +10,9 @@ import { reportSummary } from "@shared/feed";
 import { offeringKey } from "@shared/modelSlots";
 import {
   isProviderRefusal,
-  modelRefusalWords,
   refusalWords,
   type TypedFailure,
+  turnRefusalWords,
 } from "@shared/plainProblem";
 import { PROVIDER_CATALOG } from "@shared/providers";
 import type { HandoverFile } from "@shared/work";
@@ -52,7 +52,7 @@ import { sortReport } from "./reportSort";
 import { ReportSorting, relayRecovery } from "./reportSorting";
 import { PENDING_RESPONSES_END, PENDING_RESPONSES_OPENING } from "./reportWakes";
 import { installText, ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
-import { keptReportNote, laneTurnText, type TypedWake } from "./wakes";
+import { batchWakeKind, keptReportNote, laneTurnText, type TypedWake, wakeTakenBy } from "./wakes";
 
 /**
  * The task timeline's line for a turn whose end never arrived, ended once
@@ -369,6 +369,9 @@ export class CrewTurns {
     task.lastEventAt = this.core.now();
     task.clientLetGo = undefined;
     task.turnStartedAt = this.core.now();
+    task.wokenBy = batchWakeKind(this.core.options.inbox, inboxIds, (id) =>
+      this.core.options.tasks.turns.steerSender(task.id, id),
+    );
     task.quietLevel = 0;
     task.wallClockEscalated = false;
     this.clearWait(task);
@@ -703,18 +706,16 @@ export class CrewTurns {
     // refusal of the conversation, whose words name a fresh message each
     // time, else a request refused as malformed, read from its words.
     const modelRefused = providerError !== undefined ? task.lastTurnRefused : undefined;
+    const bypassWithheld = providerError !== undefined ? task.lastTurnBypassWithheld : undefined;
     const refusal =
       providerError === undefined
         ? undefined
-        : modelRefused
-          ? modelRefusalWords(modelRefused)
-          : isProviderRefusal(providerError)
-            ? refusalWords(providerError)
-            : undefined;
+        : turnRefusalWords(providerError, { refused: modelRefused, bypassWithheld });
     task.lastTurnError = undefined;
     task.lastTurnCutOff = undefined;
     task.lastTurnContextOverflow = undefined;
     task.lastTurnRefused = undefined;
+    task.lastTurnBypassWithheld = undefined;
     const recoverContext = overflowed && !task.contextRecovered;
     if (!providerError && !paused) task.contextRecovered = undefined;
     if (overflowed && !recoverContext) task.contextSpent = true;
@@ -843,8 +844,8 @@ export class CrewTurns {
     const retrying =
       providerError !== undefined && !signInFailure && !overflowed && inFlight.length > 0;
     const firstFailure = !retrying || outage.failures === 0;
-    const stuck =
-      retrying && !cutOff && released !== undefined && released.refusals >= STUCK_REFUSAL_LIMIT;
+    const stuckAt = bypassWithheld ? 1 : STUCK_REFUSAL_LIMIT;
+    const stuck = retrying && !cutOff && released !== undefined && released.refusals >= stuckAt;
     if (stuck) this.core.options.inbox.holdStuck(task.id);
     // The outage as it stands after this failure, for the feed line.
     const retry =
@@ -907,6 +908,7 @@ export class CrewTurns {
       // A model's refusal is a typed fact whatever backend reported it, so
       // the feed line names the refusal the stuck count read.
       if (modelRefused) typed = { ...typed, refused: modelRefused };
+      if (bypassWithheld) typed = { ...typed, bypassWithheld };
       this.core.options.tasks.turns.recordTurnFailure(task.id, turnError, typed, retry);
     } else if (report) {
       reportEventId = this.core.options.tasks.turns.recordReport(task.id, {
@@ -1672,20 +1674,29 @@ export class CrewTurns {
     );
   }
 
+  /**
+   * `observed` usage (`FmEvent` `observed`) had no accounting record: Observe
+   * keeps it with its wake, and no cost limit checks it.
+   */
   recordUsage(
     task: TaskRuntime,
     usage: NonNullable<Extract<FmEvent, { type: "turn_end" }>["usage"]>,
+    observed = false,
   ): void {
     const model = task.session?.modelRef();
     const accountId = this.servingAccount(task);
+    const wokenBy = wakeTakenBy(usage.request, task.wokenBy);
+    if (wokenBy !== undefined) task.wokenBy = undefined;
     this.core.options.recordUsage?.({
       taskId: task.id,
       ...(accountId ? { accountId } : {}),
       ...(model ? { model } : {}),
       usage,
+      ...(wokenBy !== undefined ? { wokenBy } : {}),
+      ...(observed ? { observed } : {}),
     });
     // Each recorded response is where a task meets its cost limit.
-    this.core.costLimits.recorded(task.id);
+    if (!observed) this.core.costLimits.recorded(task.id);
   }
 
   /**

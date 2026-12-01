@@ -1,5 +1,5 @@
 ---
-source: 4a15f59bdaf24ab1
+source: 27ae5f5f25740d50
 title: Geheimnisse
 description: Bewahre die Passwörter und Schlüssel auf, die deine Crew braucht, erlaube jede Nutzung auf einer Karte und sieh, was sie genutzt hat.
 ---
@@ -22,7 +22,10 @@ Auf einem Mac steht in der Zeile unter der Liste: „Auf diesem Computer aufbewa
 Unter Linux und Windows steht dort, dass deine Crew sie nur mit deiner Freigabe nutzt, dass aber jedes Programm, das du ausführst, sie erreichen kann, solange der Geheimnisspeicher deines Systems entsperrt ist.
 
 Geheimnisse bleiben auf dem Computer, auf dem dein erster Offizier lebt.
-Ein Computer, der deinen ersten Offizier von woanders aus steuert, hat keinen eigenen Bereich Geheimnisse.
+Auf einem Computer, der deinen ersten Offizier von woanders aus steuert, zeigen **Einstellungen**, dann **Geheimnisse** dieselben Geheimnisse.
+Dort kannst du ein Geheimnis hinzufügen, ersetzen und vergessen, Zugriff beenden, eine wartende Anfrage prüfen oder abbrechen und den **Nutzungsverlauf** exportieren oder löschen.
+**Wert kopieren**, **Entsperren oder erneut prüfen**, **Sichern und Wiederherstellen**, **Neu beginnen**, das Entfernen einer gespeicherten Entscheidung und freigebende Geräte bleiben auf dem Computer, auf dem dein erster Offizier lebt.
+Jede Änderung, die du von einem anderen Computer aus machst, erscheint in **Aktivität** mit dem Namen dieses Computers.
 
 ## Ein Geheimnis aufbewahren {#keep-a-secret}
 
@@ -35,7 +38,7 @@ Ein Computer, der deinen ersten Offizier von woanders aus steuert, hat keinen ei
 Der Wert bleibt nach dem Speichern verborgen.
 Nur eine Nutzung, die du erlaubst, erhält ihn, außer du kopierst ihn selbst.
 Öffne die Zeile eines Geheimnisses, um [seinen Wert zu kopieren](#copy-a-value), ihn zu **ersetzen** oder es zu **vergessen**.
-Vergessen entfernt es von diesem Computer, schaltet den Schlüssel aber nicht dort ab, wo er erstellt wurde.
+Vergessen entfernt es von dem Computer, auf dem dein erster Offizier lebt, schaltet den Schlüssel aber nicht dort ab, wo er erstellt wurde.
 
 ### Wenn ein Crewmitglied eines braucht, das du nicht aufbewahrt hast {#when-a-crewmate-needs-one-you-have-not-kept}
 
@@ -55,7 +58,7 @@ Gib ein Geheimnis nur in ein Feld ein, das Infinitary zeichnet, nie in das Antwo
 Wenn du einen Wert selbst brauchst, etwa um einen Schlüssel auf einer Website einzufügen, öffne die Zeile des Geheimnisses und wähl **Wert kopieren**.
 Jedes Mal bittet dich dein Computer, zu bestätigen, dass du es bist: auf einem Mac mit Touch ID oder deinem Passwort, unter Linux mit deinem Passwort und unter Windows mit Windows Hello oder deinem Windows-Passwort.
 
-Der Wert kommt in die Zwischenablage dieses Computers und in keine andere.
+Der Wert kommt in die Zwischenablage des Computers, auf dem dein erster Offizier lebt, und in keine andere.
 Auf einem Mac und unter Windows wandert er nicht auf deine anderen Geräte.
 Unter Linux kann ein Verlaufswerkzeug der Zwischenablage ihn trotzdem behalten, und die Zeile sagt das.
 
@@ -180,6 +183,10 @@ Wenn ein Telefon oder Mac schon Geheimnisse freigibt, nennt der Bereich es: Erla
 
 Wenn der Geheimnisspeicher deines Computers gesperrt ist, zeigt Geheimnisse **Speicher gesperrt** mit **Entsperren oder erneut prüfen**.
 Anfragen warten weiter, bis er sich öffnet.
+
+Unter Linux zeigt Geheimnisse **Kein Schlüsselbund** mit **Schlüsselbund einrichten**, wenn der Geheimnisspeicher noch keinen Schlüsselbund hat: Dein System fragt direkt auf dem Linux-Computer nach dem Passwort des neuen Schlüsselbunds; wähle dein Anmeldepasswort, damit sich der Schlüsselbund bei jeder Anmeldung öffnet.
+Läuft kein Geheimnisspeicher, zeigt Geheimnisse **Kein Geheimnisspeicher**: Installiere GNOME Keyring oder schalte den Geheimnisspeicher in KWallet oder KeePassXC ein und drücke dann **Erneut prüfen**.
+Eine Karte, die dich bittet, ein Geheimnis hinzuzufügen, zeigt denselben Schritt anstelle von **Geheimnis speichern**.
 
 Wenn Infinitary nicht mehr lesen kann, was es aufbewahrt hat, zeigt Geheimnisse **Wiederherstellung nötig** und erlaubt keine Nutzung.
 **Wiederherstellungsoptionen** öffnet **Sichern und Wiederherstellen**, um aus einer Sicherung wiederherzustellen.

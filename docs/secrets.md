@@ -84,9 +84,11 @@ Every read and write is silent unless the caller asks for interaction: a locked 
 
 On Linux, [`../src/main/host/linuxSecretCustody.ts`](../src/main/host/linuxSecretCustody.ts) keeps each slot as an item of the schema `app.infinitary.Secrets`, creating it in the default collection through libsecret on the session bus and replacing an existing item in its original collection.
 It refuses libsecret's file backend.
+With no store on the session bus it keeps nothing, so the Ubuntu and Fedora packages recommend one, GNOME Keyring first, and the Arch recipe lists them as optional ([Linux packages](linux-packages.md), "A secret store").
 Reads search for unlocked and locked paths separately: a locked match returns `locked`, without calling Unlock or Prompt.
 Writes check the collection before creating an item, never run a returned creation prompt, and replace existing items through SetSecret, which cannot request an unlock.
 Only the explicit `LinuxSecretCustody.unlock()` capability may invoke the service's unlock flow; it checks the resulting lock state rather than treating a dismissed prompt as success.
+The same gesture makes the default keyring when the store has none ("When the store needs setting up").
 Potentially blocking service calls run in Koffi's native worker pool; local memory allocation, decoding and release do not make service calls.
 Each operation owns a fresh service proxy, rather than keeping a process-wide encrypted session whose daemon may have restarted.
 The fake-store tests cover locked reads and writes, racing locks, explicit and refused unlocks, native-item replacement and buffer lifetime; a separate native-thread test checks worker identity without opening a credential store.
@@ -105,6 +107,23 @@ Credential Manager opens with the person's Windows session and has no lock of it
 A credential that is not there reads `absent`; any other refusal, such as a run outside a signed-in session where Windows keeps no credentials, reads `unavailable`, never `lost`.
 Credential Manager trusts the person's session as GNOME Keyring does: any program running as this Windows user can read these credentials, an agent's ordinary shell included, and with the root and the sealed files read every value and bypass Infinitary's approval path.
 Windows custody therefore protects the sealed files and mediates requests through Infinitary, as Linux custody does, without promising to stop an unrestricted same-user program.
+
+#### When the store needs setting up
+
+A first key needs the store's default keyring, and on Linux two common setups have none: a store started on demand that has never made a keyring, as with automatic login or a desktop other than GNOME, and a session where nothing serves the Secret Service at all.
+Custody's optional `setup()` reads which, without a prompt (`CustodySetup`): `no-keyring` where the store answers and its `default` alias reads `/`, `no-store` where the session bus has none running and none it can start, or there is no session bus.
+It works from the bus's own facts (`NameHasOwner`, `ListActivatableNames`, `ReadAlias`), never a library message, and a reading it cannot make answers nothing rather than a guess. macOS and Windows answer no reading: their stores always have somewhere to keep a key.
+`ProtectedSecrets.setup()` asks only while the owner reads `uninitialized` or `unavailable`, so a store already holding the root is never asked, and the Secrets view carries the answer as its optional `setup`.
+
+The Linux Unlock gesture makes a missing keyring with libsecret's asynchronous `secret_collection_create` under the alias `default`, which runs the store's own prompt to choose the new keyring's password on the Linux computer itself.
+It names the keyring login, the exact id GNOME Keyring's login unlock looks for, so it opens at each login when the person chooses their login password, as the words suggest.
+It answers unlocked only when the alias then names an unlocked keyring; a dismissed prompt leaves it missing.
+The prompt runs outside the custody's queue, and Unlocks pressed while it is open share it rather than opening another.
+The create call is made on the main thread and answered on the default GLib main context that Electron's main thread runs, so it holds no worker thread and nothing, Quit included, waits on it.
+After `KEYRING_PROMPT_LIMIT_MS` (three minutes) Unlock cancels it and stops waiting at once, whether or not the store answers the cancel, because KWallet never answers a cancelled new-wallet prompt; the card then still offers Set up keyring, and the next press opens a fresh prompt.
+With no store it runs nothing and answers no.
+The ask card ("Asking to keep a secret") and Settings then hold Set up keyring, or Check again with words naming what to install (GNOME Keyring, or the Secret Service of KWallet or KeePassXC), in Save's or Unlock's place.
+Check again only reads the store again, so a store installed since it was raised is found without a prompt.
 
 The root opens once per owner start and is read again at every use, so a locked or replaced root stops a use that was already approved.
 Only the trusted controller's first Add creates a root, and only where nothing was ever sealed.
@@ -176,12 +195,12 @@ A person calls a rule a saved decision, and makes one only on a use's approval c
 
 `SecretsSettings` in `src/core/secrets/settings.ts` is the app's Settings/controller interface, constructed without access when the host supplies no Secrets capability.
 The core dispatcher composes its routes from `src/core/secrets/handlers.ts`, retaining request validation and authority checks in the dispatcher before calling the controller.
-Home-only channels serve its metadata and captain controls; the native export dialog writes metadata history through the private-file owner.
+Its channels serve its metadata and captain controls to every window that controls the first mate, and the controller checks which window asked for each action ("From a window on another computer"); the native export dialog writes metadata history through the private-file owner on the computer the window is on.
 Settings → Secrets is built around keeping a secret; deciding a use happens on the exact-use card.
 The Protected secrets section counts the secrets when storage is available, and a badge appears only when storage is locked, unavailable or needs recovery.
 Where storage needs recovery, the notice says Infinitary can no longer read what this computer keeps and offers Recovery options, which opens Backup and restore, and Start over ("Starting over").
 A line under its buttons says what Start over clears and that it cannot be undone, because a platform's own confirmation may not say: Linux's polkit shows only the installed policy's message.
-A waiting request shows as one line naming its secrets, with Review request, which brings the exact-use card forward without replacing its live choices.
+A waiting request shows as one line naming its secrets, with Review request, which brings the exact-use card forward in that window alone without replacing its live choices, and Cancel request, which cancels that use.
 While confirmation is in progress, Review request does not open another card.
 Searchable rows lead with each secret's name and its place (the optional environment) in quiet text, and say which task last asked for it and when, or that it is waiting, in use or not used yet.
 The view's `lastTask` carries that task's title: the controller reads it from the task its own coordinator saw, or from the task a crewmate's intent names in the history (`taskIntent`), so it survives a restart; a request no task made, or by a task the home no longer knows, names only when.
@@ -249,12 +268,28 @@ Forget on a secret's row, Remove on a saved decision, Stop approvals on an appro
 The row's buttons turn into the question: its title, its sentences, Keep and the danger answer, as Remove project asks in Settings → Projects (`SecretQuestion.tsx`).
 Keep takes focus once the answers are ready, even if a change notification shows the question before the request finishes, so Enter never confirms by default.
 The controller still makes a one-time pass for each answer, as it does for a card, and carries the open question on the view (`question`, `secretQuestionSchema`): what it is about, its words and both passes.
-The page answers with the `answer` action on the home-only `inf:secrets:action`, naming the pass; the controller spends it once and runs that answer, checking the secret's exact version and revision, or the authority revision, as the card did.
+The page answers with the `answer` action on `inf:secrets:action`, naming the pass; the controller spends it once and runs that answer, checking the secret's exact version and revision, or the authority revision, as the card did.
 A pass the controller did not make, one already spent, one from before a restore, Start over or restart, and a card's offer sent as an answer do nothing; a question's pass sent as card chrome does nothing either.
-One question is open at a time: starting another Secrets action drops it and its passes, and so does closing its row or area or leaving Settings, which answers Keep.
+One question is open at a time in each window: starting another Secrets action there drops it and its passes, and so does closing its row or area or leaving Settings, which answers Keep.
 Remove and Stop approvals still ask the system to confirm after the answer and save nothing when it is cancelled or fails; Forget and Delete history never asked it.
 Keep returns focus to the button that asked; after Forget, focus moves to the next secret, or Add secret when none is left.
-A paired phone never sees these questions: only this computer's window reads the Secrets view.
+Each window that controls the first mate asks its own: the view it reads carries only the question that window asked, and only that window can spend its passes (`askingWindow`, `src/core/secrets/fromAWindow.ts`).
+A paired phone never sees these questions: it has no Secrets page.
+
+### From a window on another computer
+
+Settings → Secrets opens in every window that controls the first mate, at the same bar as on the first mate's computer: the list and its search, Add secret, Replace, Forget, End access, Review request and Cancel request on a waiting request, Use history, Delete history, and Export history, which saves on the computer the window is on.
+`inf:secrets:shown`, `inf:secrets:view`, `inf:secrets:entry`, `inf:secrets:action` and `inf:secrets:history` reach views (the contract change `secrets-from-a-view`), and `SecretsSettings` checks which window asked through the connection's `askingView`, never a value the window sends.
+The connection answers those five only to a computer's window that lists the change: a phone keeps its own approval requests and is refused them, as an older window is.
+The window hears `inf:secrets:changed` as the first mate's computer does, and reads the page again each time its link comes back, since a change made while the link was down sends nothing.
+The controller refuses, from another window, what only the first mate's own window does (`ONLY_IN_ITS_OWN_WINDOW`): Unlock, which shows that computer's system dialog; Copy value and Clear now, which use that computer's clipboard; Backup, Restore and Start over; and Remove on a saved decision, Stop approvals and a phone's Approves secret uses, which change who may approve.
+Each answers with one status line naming the first mate's computer and changes nothing, and the window's page shows those buttons off with the same line.
+Add secret from another window never sets storage up: setting it up asks that computer's own system, so it answers with the same line until Secrets is set up there.
+Typed values cross only inside the request, as on the first mate's computer, and nothing logs them.
+The question open on a row and the status line under the list are kept for each window, so a Forget asked in one window never shows, or answers, in another.
+Each change a window on another computer makes - adding, replacing or forgetting a secret, ending access, cancelling a waiting use and deleting history - adds one feed line naming that computer and the secret (`secretChangeLine`), and End access from there writes no Activity line of its own beside it; a change from the first mate's own window adds no such line.
+A window whose first mate's computer does not list the change shows the Secrets tab with one line saying to update Infinitary there and sends none of the five requests (`secretsNeedUpdateThere`, `viewBackend.ts`).
+The first mate's card for a page or a row of Secrets opens it in the window it was pressed in; an older window still refuses it there.
 
 ### Asking to keep a secret
 
@@ -286,6 +321,7 @@ A Save that cannot finish leaves the card up with new passes, and the window or 
 While storage is locked and the computer has an Unlock, Unlock is the card's one step: a warning heads the body saying storage is locked and what to do, Unlock takes Save's place and no field is drawn, so nobody types a value Save cannot keep.
 The card reads the lock when it is raised, again after a restart, and when a Save finds it locked, which then answers only that nothing was saved.
 Once Unlock opens storage the card comes back with its fields and Save; an Unlock that leaves it locked keeps the warning and says to unlock again, on a Mac choosing Always Allow on each Keychain dialog.
+A Linux store with no keyring, or no store at all, does the same with its own step ("When the store needs setting up"): Set up keyring, or Check again with what to install, holds Save's place, read when the card is raised, after a restart and when a Save meets it, and a press that leaves it missing says so on the card; no answer for these says to try Save again.
 What was kept stays kept, and the card asks again only for the rest.
 When the ask ends, its asker hears once, through its inbox (`secrets-ask-ended`), each kept secret's name, place, reference and version, that the captain chose Don't save, or that it was withdrawn; never a value.
 
@@ -599,8 +635,8 @@ A paired view reaches this through three channels, each answered in `SecretsSett
   It raises a host card only while Secrets is set up and open and the key is a P-256 key the home does not already hold for that device, or the key it holds offered from a paired phone it has not linked that key to.
 - `inf:secrets:decide` carries one signed Allow or one Deny.
 
-A computer that controls a first mate asks these three, `inf:secrets:bring` with the picked rows and any signed decision ("Bringing secrets from another tool"), and `inf:secrets:keep`, which carries the values typed on an ask's card with its one-time pass ("Asking to keep a secret"), and no other Secrets request (the other Secrets channels' `reach` is `home`, `docs/view.md`, "What the window asks").
-Secrets settings, entry, rehearsal, history, permissions and recovery stay on the home, and its Secrets tab and command are not offered there.
+A computer that controls a first mate asks these three, `inf:secrets:bring` with the picked rows and any signed decision ("Bringing secrets from another tool"), `inf:secrets:keep`, which carries the values typed on an ask's card with its one-time pass ("Asking to keep a secret"), and Settings → Secrets' own requests ("From a window on another computer"); a use's rehearsal stays on the home (`docs/view.md`, "What the window asks").
+Unlock, Copy value, recovery and Start over stay on the home, and so do new approvers: Remove on a saved decision, Stop approvals and a phone's switch.
 
 Enrollment is the captain's on this computer.
 It is set up where the phone is listed: Settings → Devices shows a switch, Approves secret uses, on each paired phone's row while Secrets are set up and open (`PhoneApprovals.tsx`).

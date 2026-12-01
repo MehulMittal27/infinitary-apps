@@ -66,6 +66,7 @@ import { copyStream, type FarBuild } from "../devices/farBuilds";
 import { createKeyIdentity } from "../devices/identity";
 import type { CoreActor } from "../dispatcher";
 import { listenAddresses, listenOn } from "./addresses";
+import { automationFor } from "./automationCompatibility";
 import {
   CARD_ANSWER_SKIPPED,
   CARD_ANSWERED_BY_CREWMATE,
@@ -111,22 +112,25 @@ import { type OpenLocalDoor, openLocalDoor } from "./localDoor";
 const CATCH_UP_SHOWN_CHANGE = contractChange(CATCH_UP_SHOWN);
 /** A device hears its removal as a frame and closes itself (`removal-notice.md`). */
 const REMOVAL_NOTICE_CHANGE = contractChange(REMOVAL_NOTICE);
+/**
+ * Settings -> Secrets from a window on another computer (`secrets-from-a-view.md`): asked only by
+ * a computer's window that lists the change. A phone approves uses through its own requests and
+ * manages none, so it is refused these as an older window is.
+ */
+const SECRETS_FROM_A_VIEW = contractChange("secrets-from-a-view");
+const SECRETS_PAGE: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>([
+  "inf:secrets:shown",
+  "inf:secrets:view",
+  "inf:secrets:entry",
+  "inf:secrets:action",
+  "inf:secrets:history",
+]);
 
 /** The name on the local door's own certificate. */
 const LOCAL_DOOR_NAME = "Infinitary local door";
 
 import { Outbox } from "./outbox";
-import {
-  type ActionReads,
-  readsAutoSavedResets,
-  readsEventScreenOffer,
-  readsKeepGoing,
-  readsSavedReset,
-  readsSecretBring,
-  readsSecretKeep,
-  readsTaskAllow,
-  withoutUnreadActions,
-} from "./taskAllow";
+import { type ActionReads, actionReadsFor, withoutUnreadActions } from "./taskAllow";
 import {
   COMPUTER_READINGS_LIVE,
   EVERY_VIEW_ASKS,
@@ -182,11 +186,18 @@ function askerOf(
   channel: CoreInvokeChannel,
   changes: readonly string[] | undefined,
   version: string,
+  phone: boolean,
 ): CoreActor | null {
   // A client of the local door asks as the window on this computer always
   // has: everything but the work requests, as the captain himself.
   if (role === "view" && device === LOCAL_DEVICE)
     return isWorkInvokeChannel(channel) ? null : { kind: "captain" };
+  if (
+    role === "view" &&
+    SECRETS_PAGE.has(channel) &&
+    (phone || !listsChange(changes, SECRETS_FROM_A_VIEW))
+  )
+    return null;
   if (role === "view")
     return isViewInvokeChannel(channel)
       ? {
@@ -780,15 +791,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       };
       client.sharedCards =
         hello.system === "ios" || readsSharedCards(hello.protocolVersion, hello.changes);
-      client.actionReads = {
-        taskAllow: readsTaskAllow(hello.protocolVersion, hello.changes),
-        keepGoing: readsKeepGoing(hello.protocolVersion, hello.changes, hello.system),
-        secretKeep: readsSecretKeep(hello.changes),
-        eventScreen: readsEventScreenOffer(hello.changes, hello.system),
-        secretBring: readsSecretBring(hello.changes),
-        savedReset: readsSavedReset(hello.changes),
-        autoSavedResets: readsAutoSavedResets(hello.changes),
-      };
+      client.actionReads = actionReadsFor(hello);
       client.streamed = unnumberedFor(hello, STREAMED_EVENTS_LIVE);
       client.readings = unnumberedFor(hello, COMPUTER_READINGS_LIVE);
       client.drafts = listsChange(hello.changes, CARD_DRAFTS_CHANGE) ? "live" : "none";
@@ -897,6 +900,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           takesWork: client.takesWork,
           ...(hello.changes?.length ? { changes: hello.changes } : {}),
           ...(hello.failedUpdate ? { failedUpdate: hello.failedUpdate } : {}),
+          ...(hello.systemPackage ? { systemPackage: hello.systemPackage } : {}),
           ...(hello.build ? { build: hello.build } : {}),
         });
       if (client.takesWork) tellWork({ deviceId: client.device.id, contact: "in-reach" });
@@ -931,7 +935,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       }
       const channel = frame.channel as CoreInvokeChannel;
       const actor = client.role
-        ? askerOf(client.device, client.role, channel, client.changes, client.speaks)
+        ? askerOf(client.device, client.role, channel, client.changes, client.speaks, client.phone)
         : null;
       if (!actor) {
         reply({
@@ -993,7 +997,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           channel,
           channel.startsWith("inf:cards")
             ? withoutUnreadActions(answered, client.actionReads)
-            : answered,
+            : automationFor(channel, answered, client.changes),
           client.unreadLook,
         );
         const value = decisionsFor(
@@ -1064,6 +1068,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           secretBring: false,
           savedReset: false,
           autoSavedResets: false,
+          runCard: false,
         },
         streamed: "none",
         readings: "none",

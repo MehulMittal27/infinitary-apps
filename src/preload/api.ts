@@ -155,6 +155,7 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
       controlWindow: (control) => invoke("inf:window:control", control),
       windowState: () => invoke("inf:window:state"),
       browserMenu: () => invoke("inf:window:browser-menu"),
+      copy: () => invoke("inf:window:copy"),
       onWindowState: (listener) => subscribe("inf:window:state", listener),
       presence: () => invoke("inf:window:presence"),
       onPresence: (listener) => subscribe("inf:window:presence", listener),
@@ -539,6 +540,7 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
     quota: {
       snapshot: () => invoke("inf:quota:snapshot"),
       refresh: () => readableRequest("inf:quota:refresh", () => invoke("inf:quota:refresh")),
+      opened: () => invoke("inf:quota:opened"),
       models: () => invoke("inf:quota:models"),
       onSnapshot: (listener) => subscribe("inf:quota", listener),
     },

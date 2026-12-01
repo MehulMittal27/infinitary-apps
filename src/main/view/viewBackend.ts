@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { BrowserViewer } from "@core/browser/browserViews";
+import { AUTOMATION_SEVERAL_TIMES } from "@core/connection/automationCompatibility";
 import { contractChange, listsChange } from "@core/connection/contractChanges";
 import {
   BROWSER_FROM_ANY_VIEW,
@@ -30,6 +31,7 @@ import { HERE, HOME } from "@shared/deviceNames";
 import { type DeviceFold, splitDialAddress, type ThisMac } from "@shared/devices";
 import { replayedPointing } from "@shared/events";
 import { HOME_UPDATE_STATUS, homeUpdateSchema } from "@shared/homeUpdate";
+import * as m from "@shared/i18n/messages.generated";
 import {
   type CoreInvokeChannel,
   type InvokeResponse,
@@ -70,6 +72,24 @@ import { type TakeOverOutcome, ViewTakeOver, viewTakeOverWords } from "./viewTak
 const HOME_RESET = contractChange("home-reset");
 /** A project's name and tags changed from here (`paired-project-edits.md`). */
 const PAIRED_PROJECT_EDITS = contractChange("paired-project-edits");
+/** Settings -> Secrets from a view (`secrets-from-a-view.md`). */
+const SECRETS_FROM_A_VIEW = contractChange("secrets-from-a-view");
+/** Settings -> Secrets' requests, which a first mate there answers from here only with `secrets-from-a-view`. */
+const SECRETS_PAGE: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>([
+  "inf:secrets:shown",
+  "inf:secrets:view",
+  "inf:secrets:entry",
+  "inf:secrets:action",
+  "inf:secrets:history",
+]);
+
+/** Whether a preview or save sends a schedule with further times of day. */
+function timesSent(channel: string, args: readonly unknown[]): boolean {
+  const first = args[0] as { alsoAt?: unknown; spec?: { alsoAt?: unknown } } | undefined;
+  if (channel === "inf:automation:preview") return first?.alsoAt !== undefined;
+  if (channel === "inf:automation:save") return first?.spec?.alsoAt !== undefined;
+  return false;
+}
 
 /**
  * The app as a view of another Mac (docs/view.md): the main process's
@@ -85,8 +105,8 @@ const PAIRED_PROJECT_EDITS = contractChange("paired-project-edits");
  *   every window here: the other Mac sends this connection its pictures, and
  *   each goes to the windows that watch that task (docs/view.md, "A task's
  *   browser on a view").
- * - Everything else stays on the other Mac - its Secrets, voice, panels and
- *   Observe - and is refused here without being sent.
+ * - Everything else stays on the other Mac - a Secrets use's rehearsal,
+ *   voice, panels and Observe - and is refused here without being sent.
  *
  * Only the pushes a view shows reach the window; the other Mac's own look
  * is never one of them. A change asked while that Mac is out of reach is
@@ -124,6 +144,8 @@ export const VIEW_PUSHES: ReadonlySet<PushChannel> = new Set<PushChannel>([
   "inf:devices:sign-in",
   "inf:computers:presence",
   "inf:computers:resources",
+  // Settings -> Secrets follows the first mate's Secrets (`secrets-from-a-view`); the push carries no secret.
+  "inf:secrets:changed",
   // The captain's panels, drawn here from the first mate's own files.
   "inf:plugins:personal",
   "inf:plugins:db",
@@ -590,6 +612,9 @@ export class ViewBackend {
       ...(this.homeLacks(EVERY_VIEW_ASKS) ? { needsUpdateThere: true as const } : {}),
       ...(this.homeLacks(BROWSER_FROM_ANY_VIEW) ? { browserNeedsUpdateThere: true as const } : {}),
       ...(this.homeLacks(DEVICES_FROM_A_VIEW) ? { devicesNeedUpdateThere: true as const } : {}),
+      ...(state.homeChanges !== null && !listsChange(state.homeChanges, SECRETS_FROM_A_VIEW)
+        ? { secretsNeedUpdateThere: true as const }
+        : {}),
       ...(this.homeLacks(SIGN_IN_RETURN) ? { returnsNeedUpdateThere: true as const } : {}),
       ...(this.signInReturn
         ? { signInReturn: { id: this.signInReturn.id, caught: this.signInReturn.caught } }
@@ -630,6 +655,15 @@ export class ViewBackend {
     if (OWN_APP.has(channel)) return (await this.ownApp(channel, rawArgs)) as InvokeResponse<C>;
     if (viewer && isBrowserWatchChannel(channel))
       return (await this.browsers.view(channel, rawArgs, viewer)) as InvokeResponse<C>;
+    // A first mate there without the change refuses Secrets from here: the tab
+    // still shows, saying to update it there, and nothing is sent.
+    if (
+      SECRETS_PAGE.has(channel) &&
+      !listsChange(this.link.state().homeChanges, SECRETS_FROM_A_VIEW)
+    ) {
+      if (channel === "inf:secrets:shown") return { shown: true } as InvokeResponse<C>;
+      throw new Error(m.viewSecretsUpdateThere({ mac: this.homeName() }));
+    }
     if (!isViewInvokeChannel(channel))
       throw new Error(`${channel} is answered only on ${HOME.the}.`);
     // An Allow on a Secrets use is this Mac's own signed answer, never a press there.
@@ -669,6 +703,12 @@ export class ViewBackend {
       throw new Error(
         `Update Infinitary on ${HOME.the} before changing a project's name or tags here.`,
       );
+    // An older home reads a schedule strictly, and would refuse further times in its own words.
+    if (
+      timesSent(channel, rawArgs) &&
+      !listsChange(this.link.state().homeChanges, AUTOMATION_SEVERAL_TIMES)
+    )
+      throw new Error(m.settingsAutomationUpdateHomeForTimes());
     if (noteWordsUnheard(channel, rawArgs, this.link.state().homeChanges))
       throw new Error(
         `Update Infinitary on ${HOME.the} before words go with this button. Send them with Chat first.`,

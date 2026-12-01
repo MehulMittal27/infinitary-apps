@@ -224,6 +224,7 @@ export const secretsViewSchema = z.strictObject({
     "tampered",
   ]),
   home: z.string().nullable(),
+  /** The card a Review request brought forward, in that action's own reply only; null in every read. */
   offeredCard: z.string().nullable(),
   /** The question waiting on its row in Settings; absent from an older home. */
   question: secretQuestionSchema.nullable().optional(),
@@ -259,6 +260,14 @@ export const secretsViewSchema = z.strictObject({
   allows: z.enum(["here", "elsewhere", "nowhere"]).optional(),
   /** How this app was installed, which names the way out beside `allows`. */
   install: z.enum(SECRETS_INSTALLS).optional(),
+  /**
+   * What this computer's secret store lacks before Secrets can keep anything
+   * (docs/secrets.md, "When the store needs setting up"): `no-keyring` where
+   * the store runs with no default keyring, `no-store` where nothing serves
+   * one. Read without a prompt; only Linux answers it. Absent when nothing
+   * is missing, or from an older home.
+   */
+  setup: z.enum(["no-keyring", "no-store"]).optional(),
   /**
    * The value Copy value last put on the clipboard, while Infinitary still
    * means to clear it: its secret and when it clears. `concealed` is false
@@ -654,7 +663,9 @@ export const SECRETS_WORDS = {
   historySummary: (count: number, newest: string) =>
     `${count} ${count === 1 ? "use" : "uses"}, newest ${newest}`,
   noHistory: "Nothing yet",
-  storageUse: (size: string) => `${size} kept on this computer`,
+  /** `there` names the first mate's computer when the page shows in a window on another one. */
+  storageUse: (size: string, there?: string | null) =>
+    there ? m.settingsSecretsStorageThere({ size, mac: there }) : `${size} kept on this computer`,
 } as const;
 
 /** A saved decision as one sentence; the run is the one its approval card named, when it named one. */
@@ -675,8 +686,10 @@ export const SECRETS_RECOVERY_WORDS = {
   saveButton: "Save encrypted backup",
   restoreButton: "Restore from backup",
   /** The notice where storage reads lost or tampered, such as a data folder removed beside its custody. */
-  needed:
-    "Infinitary can no longer read the secrets and saved decisions kept on this computer, so no use is allowed. Restore them from a backup, or start over with an empty list.",
+  needed: (there?: string | null) =>
+    there
+      ? m.settingsSecretsRecoveryNeededThere({ mac: there })
+      : "Infinitary can no longer read the secrets and saved decisions kept on this computer, so no use is allowed. Restore them from a backup, or start over with an empty list.",
   options: "Recovery options",
   startOverButton: "Start over",
   /** Beside Start over: what it resets, since a platform's own confirmation may not say. */
@@ -987,13 +1000,17 @@ export const SECRET_CHECKED_WORDS = {
 /** The words of the questions Settings asks on a row (`secretQuestionSchema`), and what each answer reports. */
 export const SECRET_QUESTION_WORDS = {
   forgetTitle: (name: string) => `Forget the ${name} secret?`,
-  forgetLines: [
-    "Infinitary removes it from this computer, and no task can use it after this.",
+  /** `home` names the first mate's computer when the question shows in a window on another one. */
+  forgetLines: (home?: string) => [
+    home
+      ? m.settingsSecretsForgetRemovesThere({ mac: home })
+      : "Infinitary removes it from this computer, and no task can use it after this.",
     "This does not turn it off where it was made, and it cannot take back a copy a program already received.",
   ],
   forget: "Forget secret",
   keepSecret: "Keep secret",
   forgotten: "Secret forgotten locally.",
+  forgottenOn: (home: string) => m.settingsSecretsForgottenThere({ mac: home }),
   notForgotten: "This secret changed or storage is locked. Nothing was forgotten.",
   historyTitle: "Delete Secrets history?",
   historyLines: [
@@ -1172,6 +1189,25 @@ export const SECRET_ASK_CARD_WORDS = {
         ? m.secretsAskLockedHowMac()
         : m.secretsAskLockedHow(),
   }),
+  /**
+   * The warning and button while the store lacks what a first key needs
+   * (docs/secrets.md, "When the store needs setting up"), on the card and in
+   * Settings: Set up keyring makes a missing keyring through the store's own
+   * prompt; with no store, the words name what to install and Check again
+   * reads it once more. `still` after a press that left it missing.
+   */
+  setup: (setup: "no-keyring" | "no-store", still: boolean) =>
+    setup === "no-keyring"
+      ? {
+          title: still ? m.secretsAskStillNoKeyringTitle() : m.secretsAskNoKeyringTitle(),
+          how: still ? m.secretsAskStillNoKeyringHow() : m.secretsAskNoKeyringHow(),
+          button: m.secretsAskSetUpKeyring(),
+        }
+      : {
+          title: still ? m.secretsAskStillNoStoreTitle() : m.secretsAskNoStoreTitle(),
+          how: m.secretsAskNoStoreHow(),
+          button: m.secretsAskCheckAgain(),
+        },
   /** What to do after an Unlock that left storage locked, on the card and in Settings. */
   stillLocked: (mac: boolean) => (mac ? m.secretsAskStillLockedMac() : m.secretsAskStillLocked()),
   get recovery() {

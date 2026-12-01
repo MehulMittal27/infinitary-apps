@@ -305,6 +305,9 @@ export const FRAME_BASE_STYLE = `
   .inf-plan-parts strong { color: var(--fg-1); font-weight: 500; }
   .inf-plan-parts p { margin: 0; font-size: var(--text-sm); color: var(--fg-2); }
   .inf-plan-parts ul { margin: 0; padding-left: var(--space-4); font-size: var(--text-sm); color: var(--fg-2); }
+  /* A part's careful review tick, under its start and condition lines, and the planner's reason for recommending it. */
+  .inf-plan-parts .inf-plan-careful { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--fg-2); }
+  .inf-plan-parts .inf-plan-careful-why { padding-inline-start: calc(13px + var(--space-2)); color: var(--fg-3); }
   .inf-fact-dot { vertical-align: -1px; margin-right: var(--space-1); }
   /* The rounds a cap counts, after a cell's words (factRoundsSvg), and the word held once the cap stands. */
   .inf-fact-rounds { vertical-align: -1px; margin-left: var(--space-2); }
@@ -375,6 +378,7 @@ export const FRAME_BASE_STYLE = `
   .inf-build-choice { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; }
   .inf-build-choice legend { font-size: var(--text-sm); }
   .inf-build-choice label { font-size: var(--text-sm); }
+  .inf-build-always { margin-top: var(--space-2); font-size: var(--text-sm); }
   .inf-asks-buttons { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-2); font-size: var(--text-sm); }
   .inf-asks-buttons dt { color: var(--fg-1); font-weight: 500; }
   .inf-asks-buttons dd { margin: 0; color: var(--fg-2); }

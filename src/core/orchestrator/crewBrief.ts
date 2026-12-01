@@ -21,7 +21,7 @@ import { sha256OfFile } from "../tasks/handoverFiles";
 import { TaskGraph } from "../tasks/taskGraph";
 import type { TaskService } from "../tasks/taskService";
 import { checkedOutRefFor } from "../workspace/workspaceService";
-import { linkedIssuesSection } from "./buildRows";
+import { folderTagReader, linkedIssuesSection } from "./buildRows";
 import type { CardService } from "./cardService";
 import { otherCheckedOutBranch } from "./checkedOutHead";
 import { type CrewmateProcedureFacts, crewmateProcedureFor } from "./crewSession";
@@ -45,6 +45,7 @@ import {
   renderReviewedPlanSection,
   renderRigorSection,
   UNSAFE_DATA_READER_WORDS,
+  withApprovalWords,
   withoutOriginReadLine,
 } from "./intentBrief";
 import { lostComputer, SourceOutOfReach } from "./lostStarts";
@@ -280,7 +281,12 @@ export class CrewBrief {
     }
     if (record?.shape?.unsafe_data_reader) {
       sections.push([UNSAFE_DATA_READER_WORDS]);
-      const linked = linkedIssuesSection(this.options.tasks, record);
+      const folder = record.repoId ? this.options.repos.get(record.repoId)?.path : undefined;
+      const linked = await linkedIssuesSection(
+        this.options.tasks,
+        record,
+        folder ? folderTagReader(folder) : undefined,
+      );
       if (linked) sections.push([linked]);
     }
     if (deliverable === "operation") sections.push([renderOperationShapeSection()]);
@@ -301,6 +307,7 @@ export class CrewBrief {
           }),
           record.shape.side_effect_moment,
           record.shape.side_effect_tag,
+          this.options.tasks.graph.heldTag(record),
         ),
       ]);
     // A typed hand-off (INF-799): the result shape the report must fit, and
@@ -370,14 +377,22 @@ export class CrewBrief {
         sections.push([CONTRIBUTION_DELIVERY_WORDS]);
       }
       const basis = basisFacts(this.options, this.host.cards, record);
-      if (basis)
+      if (basis) {
+        const builder = record?.shape?.kind !== "review";
+        const facts = await this.withCardFile(taskId, basis);
+        const withWords =
+          builder && record?.intent && facts.carried
+            ? withApprovalWords(base, record.intent.userWords, facts.carried)
+            : base;
         sections.push(
           basisSectionParts(
-            await this.withCardFile(taskId, basis),
+            withWords === base ? facts : { ...facts, carried: undefined },
             "basis",
-            record?.shape?.kind !== "review",
+            builder,
           ),
         );
+        base = withWords;
+      }
       // A review's basis is the builder it reads; the task that builder is
       // built on, such as its plan, may settle a finding (INF-6608).
       const reviewed =
@@ -423,7 +438,8 @@ export class CrewBrief {
         ),
       );
     }
-    // A rule's notes, handed as a file to the crewmate its run started.
+    // A rule's notes: a file for a crewmate its run led to, words fenced as
+    // data for an unsafe data reader, which can read no hand-over file.
     const notes = await this.host.ruleNotesSection?.(taskId);
     if (notes) sections.push([notes]);
     const knowledge = this.host.knowledgeFor(taskId);

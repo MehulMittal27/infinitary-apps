@@ -401,9 +401,17 @@ Nothing reverses it, and nothing needs to: an older build reading the cleared li
 
 ## What an automation run found
 
-The newest migration adds nullable `schedule_runs.found`, the closing words of the first mate's turn that handled the run (`docs/automation.md`, "Deliveries").
+A migration adds nullable `schedule_runs.found`, the closing words of the first mate's turn that handled the run (`docs/automation.md`, "Deliveries").
 Runs handled before it, waiting runs and cancelled runs keep null, and History shows no Found line for them.
 The retention rewrite of words from outside covers it as it covers the run's prompt and event summaries.
+An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
+
+## What each request was
+
+The newest migration adds nullable `usage_events.request_kind`, `pause_ms`, `reread`, `assumed_lifetime`, `woken_by`, `measured_counts` and `request_calls`, and the table `usage_requests` for requests that never had an accounting record, with their kind, calls, pause and wake (`docs/usage.md`, "What a request was").
+A Pi session may save an `fm-request-end` custom entry; an older release's Pi reads a custom entry as no message, so the conversation it sends is unchanged.
+Records written before it, and Claude's, keep null, and Observe counts them as unmarked.
+`UsageStore.record` is the only writer; no published view, daily total, report or cost limit reads them.
 An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
 
 ## What each device is
@@ -434,6 +442,12 @@ The observation intervals themselves are not saved.
 The optional `tasks_status` index on `status`, `tasks_kind_status` index on `(kind, status)` and `tasks_closed_at` index on `closed_at` are installed on opening the current schema, without a migration version or changed table shape.
 They let the crew's status reads and the Tasks board read the live set and the last week without scanning a long record's older closed rows, and the first launch's crew facts find one task of a kind without reading every task.
 An older build reads the table as before and keeps the indexes up to date on its own writes.
+
+## Unfiled plan index
+
+The optional `task_permissions_unfiled_chain` index, over the permission rows whose plan chain was neither filed nor reminded, is installed on opening the current schema, without a migration version or changed table shape.
+It lets the gate sweep's reminder (`TaskStore.listUnfiledPlans`) seek those few rows instead of reading every finished task.
+An older build opens the same database, reads the table as before and keeps the index up to date on its own writes.
 
 ## Task event reference index
 
@@ -564,6 +578,14 @@ A look written without a color theme removes the row, which means plain Dark or 
 A saved theme this build lacks stays saved, and the window draws its base.
 A window that controls another computer keeps its color theme the same way, in `color-theme.json` beside its `appearance.json` (`JoinedHome.setLook`, `docs/view.md`).
 
+## The 40% default window wash
+
+The wash's default is 40%, and saved 0% moves to 40% once: the first mate's `appearance` row under the `wash-default-forty-v1` settings flag (`SettingsStore.getAppearance`), and a controlling computer's own `appearance.json` under `wash-default-forty.json` beside it (`JoinedHome.look`).
+Either marker is written whether or not anything moved, and a later write of the look writes it when it is missing, so a 0% chosen afterwards stays.
+A controlling computer writes its marker before a 0% look and fails that save when it cannot, so no 0% is saved unmarked; an older 0% still on disk moves to 40% before that marker, and a look file that cannot be read fails the save unmarked, so a save that stops between them leaves no older 0% marked; a look of any other wash saves whether or not its marker could be written.
+When the moved look cannot be saved, `JoinedHome.look` still answers it at 40% and leaves the marker absent, so the next read tries the move again.
+`appearance.json` keeps its shape and version, so an older build still reads it; it ignores the marker.
+
 ## A task's pin
 
 Migration 122 adds the `pinned_at` column to `tasks`, empty on every row, and a partial index over the pinned rows, so the board reads the few pinned tasks without walking the record (INF-3127).
@@ -591,11 +613,12 @@ No database migration or saved-data format revision is needed; the settings tabl
 
 ## Antigravity accounts an alpha connected
 
-An alpha connected a Google AI plan through the installed Antigravity program; the app no longer offers it.
-Its account's registry row, under the provider id `google-antigravity`, and its empty store folder stay on disk, and every live read skips them (`RETIRED_PROVIDER_IDS`, `src/shared/providers.ts`), as with Cursor.
-No row, chip, model, allowance or routing candidate comes from it, and the program's own sign-in is left as it was.
-A task that ran on it is refused a resume with the words that it ran on a subscription Infinitary no longer offers, and its waiting guidance stays on its record (`CrewSessions.retiredProviderOf`).
-Its pushed allowance readings stay in `pushed_quota`, and nothing reads them.
+An alpha connected a Google AI plan through the installed Antigravity program, a later build stopped offering it, and the app offers it again.
+While it was not offered, the account's registry row, under the provider id `google-antigravity`, and its empty store folder stayed on disk and every live read skipped them.
+The id is no longer in `RETIRED_PROVIDER_IDS` (`src/shared/providers.ts`), so that row loads again as it was saved, with no migration: its row, chip, models, allowance and routing return, and the program's own sign-in is as the person left it.
+A task that ran on it, refused a resume while the provider was retired, resumes its recorded conversation again (`docs/antigravity-client.md`, "The record").
+Allowance readings pushed before the removal stay in `pushed_quota` and are shown with their age until the next reading replaces them.
+A build that still retires the id skips the account again, as before.
 
 ## What the team queue left saved
 
@@ -706,3 +729,29 @@ A reword keeps its ask's id and adds `revision` to the `ForgeWriteAsk` in a task
 A migration that changes nothing marks the boundary (`guardStableWriteAsks`), and an older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
 That build would otherwise send a reword from a card still showing its earlier words, and prune asks past eight that nobody answered.
 Removing the migration's history row undoes it; the older build then reads `revision` as an unknown field it drops, and the two risks above come back for any ask still waiting.
+
+## A rule's standing answers to offers to start work
+
+A migration adds the nullable `schedules.standing_starts` column, empty on every row, which keeps every offer asking on its card as before (`docs/automation.md`, "Standing answers to offers to start work").
+It holds the rule's answers as JSON, and a value this build cannot read is treated as none.
+An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
+A view from before the change reads a rule without the answers and saves without them, which keeps them.
+
+## Release waits moved to tags
+
+A migration (`releaseWaitMigration.ts`) moves what the retired release check saved onto tag waits (`docs/task-graph.md`, `docs/automation.md`).
+Each rule or hold on `tasks/task_released` waits on `tasks/task_tagged`, its `{task}` filter becoming `{tasks}` with no tag expression, so the first tag of any kind holding that task's merged work ends it.
+When a rule's run already delivered the `released:` event of the task it names now, that run's receipt takes the tag event's id, `tagged:<task id>`, so the rule counts the tag as carried and never runs its prompt a second time, even once resumed; pointed at other work, its new event is new to it.
+Such a rule still enabled is paused rather than completed, because the scheduler deletes a completed rule with its runs, and its run history stays; the person can delete it in Settings > Automation.
+The task is read as the app reads a filter, trimmed, by id and then by key in any case.
+A run delivered it when a turn handled it, or while it waits with its inbox message still there; one saved before deliveries were tracked counts too.
+A release it carried for a task it named before an edit, or in a run that never reached a turn (one the event screen kept, one an edit recalled, or one waiting whose message a cleared conversation took), leaves it waiting, as does a rule that names no task.
+A side-effect task whose saved moment was `release` gets moment `tag`, and a release check's `in_place` facts are removed from its workspace facts.
+A release check still open or active is dropped with reason `superseded` and a status line, and its open cards are resolved as `obsolete`, as a drop resolves them; a closed check keeps its status.
+A `delivery.firstRelease` already saved stays where it is, and nothing reads it.
+
+`release_wait_backfill` keeps, keyed by kind and row id with the migration time, each rule's filter and state (`rule`), each translated run's events (`run`), each task's placement request (`moment`) and each check's workspace facts (`check`) as they were saved.
+To undo before any later writes, restore each rule's `event_name` to `task_released` with its saved filter and state, each run's events, each placement request and each workspace facts row from that table, drop the table and remove the migration's history row.
+The backfill does not reverse a dropped check: its status, close reason, timestamps, status line and resolved cards stay, and the check stays dropped.
+An older build refuses the upgraded profile until that database migration is undone ("Before services start").
+`releaseWaitMigration.test.ts` covers the moved rules, hold and moment, the paused delivered and queued watches with their history through a scheduler tick, a resumed delivered watch staying quiet on its tag, the retargeted, screened, recalled and orphaned watches left waiting, a key saved in lower case, the dropped check and its resolved card, the unchanged first release and the backfill rows; `holdRules.test.ts` ends a migrated hold once, on the tag, in the held task's conversation.

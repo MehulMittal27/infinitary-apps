@@ -221,12 +221,10 @@ export function viewOf(
   facts: LiveFacts,
 ): TaskView {
   const blockers = graph.blockersOf.get(record.id) ?? [];
-  const unreleased = options.tasks.graph.awaitingRelease(record);
   const untagged = options.tasks.graph.awaitingTag(record);
-  const unshipped = [...unreleased, ...untagged];
   const waiting = [
     ...blockers.filter((blocker) => !TaskService.blockerCleared(blocker)),
-    ...unshipped,
+    ...untagged,
   ];
   const liveBlockers = blockers.filter(TaskService.blockerHoldsClose);
   const { repo, posture, place, startAttempt, computerMove } = facts;
@@ -282,7 +280,10 @@ export function viewOf(
       ? record.gate.ref
       : null;
   const waitingCard = TaskService.isClosed(record) ? undefined : graph.decisionCards.get(record.id);
-  const waitingCardId = waitingCard?.id ?? null;
+  // A row on a run card is reached through that card, which the views draw in its place.
+  const waitingCardId = waitingCard
+    ? (options.cards.shownAs?.(waitingCard.id) ?? waitingCard.id)
+    : null;
   const answerNote = options.cards.answerNoteForTask?.(record.id);
   // A declaration remains an operational hold, not proof that a ready
   // decision is available to the captain (FI3-702).
@@ -340,7 +341,6 @@ export function viewOf(
           graph.linksInto.get(record.id) ?? [],
           graph.parts.get(record.id) ?? [],
           awaitsGo,
-          unreleased,
           untagged,
         ),
     flags: {

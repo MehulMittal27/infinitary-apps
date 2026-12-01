@@ -94,6 +94,9 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       way: "captain chose a short bounded history; current and running-request tokens stay guarded independently",
     },
   },
+  "src/core/antigravity/antigravityUsage.ts": {
+    REPORT_OUTPUT_MAX_BYTES: physical("the read stops and counts as unreadable; the last reading is kept"),
+  },
   "src/core/axi/commandDoor.ts": {
     WATCH_WAIT_CEILING_MS: physical(
       "watch answers what it has with its cursor; the next watch --after reads on",
@@ -270,6 +273,12 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/helper/route.ts": {
     SOCKET_PATH_MAX_BYTES: outside("refused (no-socket); the folder is made under /tmp to fit"),
   },
+  // A home built before plan-parts-uncapped reads at most 12 parts; this build declares no count of its own.
+  "src/core/helper/toolCallbacks.ts": {
+    OLDER_HOME_PLAN_PARTS_MAX: outside(
+      "refused in words naming 12 and the older home: declare the rest on a later plan card, or update Infinitary on the home",
+    ),
+  },
   "src/core/hostEnv.ts": {
     SHELL_CAP_ENV: record("the operation goes on; the command prints running: and how to read it"),
   },
@@ -328,13 +337,6 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     READER_ANSWER_MAX: outside(
       "read again at the largest page that fits; refused in words naming per_page, one item or a narrower path",
     ),
-  },
-  // The captain's pick on INF-7198's plan, Part 2: a release check runs "at least daily" while work waits on a release.
-  "src/core/orchestrator/releaseChecks.ts": {
-    RELEASE_CHECK_FLOOR_MS: {
-      rests: "consent",
-      way: "the project's next check starts a day after its last one; a new tag at origin starts one sooner, and a release report from any crewmate ends the wait at once",
-    },
   },
   "src/core/orchestrator/scheduler.ts": {
     MISSED_COUNT_CAP: physical("none in practice: a longer gap reads as 10,000 missed"),
@@ -548,6 +550,9 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/main/host/claudeKeychainTool.ts": {
     MAX_OUTPUT: physical("the read counts as incomplete or untrusted; the next refresh retries"),
+  },
+  "src/main/host/linuxSecretCustody.ts": {
+    KEYRING_PROMPT_LIMIT_MS: physical("Unlock cancels the store's prompt and stops waiting on it, and the card offers Set up keyring again, whose next press opens a fresh prompt"),
   },
   "src/main/host/panelCapture.ts": {
     CAPTURE_STABLE_MAX_POLLS: physical("photographs the last measured box anyway"),

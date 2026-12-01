@@ -65,7 +65,7 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   ],
   "inf:quota:opened": [
     "not-a-setting",
-    "An older window opening Subscriptions, answered with the snapshot the home holds; the asked refresh-usage reads every allowance",
+    "The person opening Subscriptions, which reads an allowance read only on a press; the asked refresh-usage reads it all",
   ],
   "inf:automation:kept-forget": [
     "destructive",
@@ -640,6 +640,10 @@ export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionExc
   "inf:window:browser-menu": [
     "window",
     "The window's own Copy, Paste and Select all for a right click on a task's page; only the person's pick acts",
+  ],
+  "inf:window:copy": [
+    "window",
+    "The card's Copy beside Annotate: the window's own copy command on the words the person selected",
   ],
   "inf:overlay:settings:set": [
     "window",

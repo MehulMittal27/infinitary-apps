@@ -36,6 +36,7 @@ public enum PhoneContract {
     public static let takeBackMessage = "take-back-message"
     public static let ownThemesWorked = "own-themes-worked"
     public static let crewGrouping = "crew-grouping"
+    public static let automationSeveralTimes = "automation-several-times"
     public static let takeBackWindowMs: Double = 60000
     public static let cards = "inf:cards:list"
     public static let feed = "inf:feed:recent"
@@ -87,6 +88,7 @@ public enum PhoneCardRequest: String, Sendable {
     case `noteDone` = "inf:cards:note-done"
     case `drafts` = "inf:cards:drafts"
     case `draft` = "inf:cards:draft"
+    case `file` = "inf:cards:file"
     public var changes: Bool {
         switch self { case .act, .close, .seen, .seenUpdate, .reply, .minimize, .noteDone, .draft: true; default: false }
     }

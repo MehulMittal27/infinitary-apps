@@ -2,10 +2,11 @@ import { type IntegrationApprovalChoice, NOT_ALLOWED_WHY } from "@shared/integra
 import {
   allowanceCovers,
   type BuildRowAsk,
+  buildRowAlwaysOf,
   buildRowChoiceOf,
   type IntegrationAllowance,
 } from "@shared/writeAsk";
-import type { IntegrationAskTaken } from "../integrations";
+import { type IntegrationAskTaken, NOT_NOW_WHY } from "../integrations";
 import { TaskService } from "../tasks/taskService";
 import {
   addressesRowIssue,
@@ -31,9 +32,18 @@ import {
 export class CardWriteAsks {
   constructor(private readonly core: CrewCore) {}
 
-  /** The captain's click on a kept write where a project lives: sent once, its crewmate told once. */
-  answerWriteAsk(cardId: string, taskId: string, askId: string): void {
+  /**
+   * The captain's click on a kept write where a project lives: sent once, its
+   * crewmate told once; `settled` hears the send's outcome, whatever it was.
+   */
+  answerWriteAsk(
+    cardId: string,
+    taskId: string,
+    askId: string,
+    settled?: (sent: WriteAskSent) => void,
+  ): void {
     void this.core.options.sendWriteAsk?.(taskId, askId).then((sent) => {
+      settled?.(sent);
       const still = this.core.options.tasks.get(taskId);
       if (!still || TaskService.isClosed(still)) return;
       if (sent.ask)
@@ -81,15 +91,26 @@ export class CardWriteAsks {
     const taken: { id: string; taken: IntegrationAskTaken }[] = [];
     for (const id of ids) {
       const took = delivery.takeWriteAsk(taskId, id);
-      if (notAllowed.includes(id) && "ask" in took) {
-        const outcome = { kind: "refused" as const, why: NOT_ALLOWED_WHY, declined: true as const };
+      // Not now's turn-down is kept in this same write, not only once an
+      // answer runs: a stop before then, or the capped list dropping the
+      // taken row first, would lose it, and a decision model could then
+      // screen what the captain declined (docs/integrations.md).
+      const why = notAllowed.includes(id)
+        ? NOT_ALLOWED_WHY
+        : choice === "deny" && "ask" in took && took.ask.kind === "integration"
+          ? NOT_NOW_WHY
+          : undefined;
+      if (why && "ask" in took) {
+        const outcome = { kind: "refused" as const, why, declined: true as const };
         delivery.recordWriteAskOutcome(taskId, id, outcome);
         const ask = took.ask;
         outcomes.push({
           id,
           sent: { ok: false, ask, call: askCall(ask), place: ask.place, outcome },
         });
-      } else taken.push({ id, taken: took });
+        continue;
+      }
+      taken.push({ id, taken: took });
     }
     // Every row's pick is read before the first write runs, so a reply that
     // comes before its issue's row on the card is held back all the same.
@@ -165,7 +186,13 @@ export class CardWriteAsks {
         return;
       }
       const sending = build
-        ? this.core.buildRows.answer(taskId, build, as, buildRowChoiceOf(answers, id))
+        ? this.core.buildRows.answer(
+            taskId,
+            build,
+            as,
+            buildRowChoiceOf(answers, id),
+            buildRowAlwaysOf(answers, id),
+          )
         : send(taskId, took, as, id === askId ? pick : undefined);
       const sent: WriteAskSent = await sending.catch((caught: unknown) => {
         const why = caught instanceof Error ? caught.message : String(caught);

@@ -1,5 +1,5 @@
 ---
-source: 178b915998d87e85
+source: 4912d179a1caf0db
 title: iPhone 和 iPad
 description: 申請 iPhone 和 iPad 版 Infinitary 的私人 TestFlight 邀請，然後加入你的電腦來讀卡片、傳訊息。
 ---
@@ -23,6 +23,10 @@ iPhone 和 iPad 版 Infinitary 目前在私人 TestFlight 中。
    它會用三種方式歡迎你加入：**掃描條碼**、**貼上它的連結** 和 **用位址加入**。
 3. 選擇 **掃描條碼**，把相機對準電腦上的條碼。
 4. 確認電腦的名稱，然後按 **加入** 和那個名稱。
+
+<video src="/videos/join-your-computer.mp4" poster="/videos/join-your-computer.webp" width="1920" height="1080" controls preload="none" playsinline aria-label="示範：電腦在設定的裝置裡顯示一個條碼；手機貼上它的連結並加入；在手機上回答的卡片隨後也會從電腦上消失。"></video>
+
+示範中，手機用 **貼上它的連結** 加入，然後回答一張來自電腦的卡片。
 
 這個條碼只能用一次，效期十分鐘。
 如果不允許使用相機，就改為貼上連結。
@@ -61,6 +65,14 @@ iPhone 和 iPad 版 Infinitary 目前在私人 TestFlight 中。
 - **動態** 顯示發生了什麼事，最新的在最下面。
 
 當你的面板開啟時，會多出第四個分頁 **面板**，把它們一個接一個往下排。
+
+## 開啟卡片上的檔案 {#open-a-cards-files}
+
+船員在卡片上交給你檔案時，每個檔案都會顯示在卡片下方，附上名稱、大小和 **開啟**。
+檔案有五個或更多時，卡片會顯示前三個，**全部顯示** 會列出其餘檔案。
+**開啟** 會從電腦取來檔案並顯示已收到多少，可用 **取消** 停止。
+接著檔案會在手機的檢視器中開啟，用 **分享** 可傳到其他 App、「檔案」，圖片或影片還可存到「照片」。
+手機只在檢視器顯示檔案時保留它。
 
 ## 手機自己的主題 {#your-phones-own-theme}
 

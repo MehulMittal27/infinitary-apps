@@ -41,7 +41,6 @@ import { runbookSkillFilesSchema } from "./runbooks";
 import { sourceIdentitySchema } from "./selfSource";
 import { placedCompactionSchema } from "./summaryPoint";
 import { heldSignInSchema, taskBrowserFactSchema, taskBrowserFrameSchema } from "./taskBrowser";
-import { firstReleaseReportSchema } from "./taskRelease";
 import { toolObservationSchema } from "./toolCompletion";
 import {
   bundledRefSchema,
@@ -496,6 +495,8 @@ export const placedCardSchema = z.object({
   sql: cardViewsSchema.optional(),
   /** The ordinary action whose click the home keeps as the captain's yes, and what it covers (docs/delivery-rigor.md, "What the captain already allowed"). */
   allows: z.object({ action: z.string(), covers: z.string() }).optional(),
+  /** The standing yes beside a kept write's send, and its direction's words (docs/forge.md, "A yes that still stands"). */
+  standing: z.object({ covers: z.string() }).optional(),
 });
 
 const cardRefusalReasonSchema = z.enum(["checks", "ci-cap", "review", "shape", "other"]);
@@ -601,7 +602,6 @@ export const workRequests = {
       declared: z
         .object({
           responses: z.array(crewResponseSchema).optional(),
-          firstRelease: firstReleaseReportSchema.optional(),
           validation: keptValidationInputSchema.optional(),
           workWait: workWaitSchema.optional(),
           recoveryWays: z.array(keptRecoveryWaySchema).optional(),
@@ -1076,6 +1076,8 @@ export const workRequests = {
             })
             .optional(),
         }),
+        // Room came free there while a task waited for it (`browser-slot-free.md`).
+        z.object({ kind: z.literal("slot-free"), once: z.string().min(1).max(512) }),
         z.object({
           kind: z.literal("sign-in"),
           site: z.string().min(1),

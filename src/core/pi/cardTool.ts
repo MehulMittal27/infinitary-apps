@@ -286,6 +286,8 @@ export type EmittedCard = {
   validationDecision?: { request: string; action: string; gaps?: string[] };
   /** The ordinary action whose click the app keeps as the captain's yes, and what it covers (`allows`). */
   allows?: { action: string; covers: string };
+  /** The standing yes a kept write's card offers beside its send, and the direction's words (`standing`). */
+  standing?: { covers: string };
   /**
    * The crewmate's risk assessment of its change (`risk`, only on its
    * merge card; docs/card-authoring.md "The risk chart"): the host
@@ -570,6 +572,7 @@ type EmitCardParams = Omit<Static<typeof crewmateCardParams>, "actions" | "risk"
   browser_button?: string;
   validation_request?: { request: string; action: string; gaps?: string[] };
   allows?: { action: string; covers: string };
+  standing?: { covers: string };
   browser_handoff?: { site: string; reason: string; after: string; saved_failed?: boolean };
   browser_sign_in?: boolean;
   browser_page?: string;
@@ -581,6 +584,16 @@ type EmitCardParams = Omit<Static<typeof crewmateCardParams>, "actions" | "risk"
  */
 export const ALLOWS_PARAM =
   "Mark the yes action of a consent ask: action names an ordinary action with no effect, covers says what a yes allows, as the card asks it. The captain's own click on it is recorded and served as already allowed to later turns of this task, its reviewer, a stronger-model retry and a takeover of its work, so none asks again.";
+
+/**
+ * The standing yes beside a kept write's send (docs/forge.md, "A yes that
+ * still stands"): a top-level parameter, so a Claude crewmate reads it
+ * whole. When to offer it is the crewmate's judgment; the host checks only
+ * that the card sends one kept write where the project lives.
+ */
+export const STANDING_PARAM =
+  // i18n-exempt: a tool description served to a crewmate
+  "Only on a card asking to send one write kept by github_write on your project, with at most one other action: the host adds another button, Yes, and make it standing, beside its send. Offer it when the task record, the rule's notes or your Already allowed list show the captain approved this same kind of write before. covers is the standing direction in the captain's voice, naming the kind of write and where, such as: Post replies to reporters on this project's issues. That click sends this write and asks the first mate to keep covers as a project direction heard from this card, so later writes it covers go with no card, naming it as github_write allowance.";
 
 /**
  * The summary of what changed since the captain's last merge card
@@ -651,14 +664,13 @@ export function cardReadsOf(
 }
 
 /**
- * docs/task-graph.md, "An approved plan's chain". The careful-question sentence
- * is a ceiling (docs/principles.md, "Build the agent's reach, never its
- * verdicts"): it repeats the card contract's rule for plan cards because, in
- * the plan-chain evaluation, planners that read the rule only in the card
- * contract left the question off every two-part card. It stays until the
- * planner cases of that evaluation pass without it.
+ * docs/task-graph.md, "An approved plan's chain". The careful-tick sentence
+ * repeats the card contract's rule for plan cards because, in the plan-chain
+ * evaluation, planners that read a plan-card rule only in the card contract
+ * missed it on every two-part card; emit_card refuses a careful question
+ * written in the body all the same (`carefulAskRefusal`).
  */
-const PLAN_PARTS_DESCRIPTION = `Only on an answer task's plan card: the tasks its approval files, each {id (kebab-case), title (at most ${TASK_TITLE_MAX} characters), goal, repo? (project name, the plan's own when absent), kind? (plan: a read-only plan of its own), when? {question, values, careful?}: filed only when the captain's answer holds one of values, and at Careful when it holds one of careful, needs: [{on: a part id, step id or task key, moment: approved (default) or merged}], [] when none, waits_for?: {integration, event, filter?, why: a few words read after Waiting for, such as the runtime library's 1.8.0 release}: an outside event as an Automation rule names it, such as another project's release, which the part also waits for}. A step's prerequisites may name part ids. With two or more parts, the card's body also asks the careful question: one optional checkbox per part with no when, its value the part's id, in a fieldset marked data-inf-options-only; a part with a when asks its careful review in its own question. The first mate's one start_plan files them all.`;
+const PLAN_PARTS_DESCRIPTION = `Only on an answer task's plan card: the tasks its approval files, each {id (kebab-case), title (at most ${TASK_TITLE_MAX} characters), goal, repo? (project name, the plan's own when absent), kind? (plan: a read-only plan of its own), when? {question, values}: filed only when the captain's answer holds one, review? (why you recommend a careful review of it), needs: [{on: a part id, step id or task key, moment: approved (default) or merged}], [] when none, waits_for?: {integration, event, filter?, why: a few words read after Waiting for, such as the runtime library's 1.8.0 release}: an outside event as an Automation rule names it, such as another project's release, which the part also waits for}. A step's prerequisites may name part ids. With two or more parts, the app draws a careful review tick on each part's row, ticked for a part with a review; the body asks no careful question. The first mate's one start_plan files them all.`;
 
 const crewmateCardParams = Type.Object({
   ...sharedCardParams,
@@ -722,6 +734,7 @@ const crewmateCardParams = Type.Object({
   allows: Type.Optional(
     Type.Object({ action: Type.String(), covers: Type.String() }, { description: ALLOWS_PARAM }),
   ),
+  standing: Type.Optional(Type.Object({ covers: Type.String() }, { description: STANDING_PARAM })),
   body_file: Type.Optional(
     Type.String({
       description:
@@ -1125,6 +1138,7 @@ async function emitCard(
       : {}),
     ...(params.validation_request ? { validationDecision: params.validation_request } : {}),
     ...(params.allows ? { allows: params.allows } : {}),
+    ...(!firstmate && params.standing ? { standing: params.standing } : {}),
     ...(!firstmate && params.since_seen?.trim() ? { sinceSeen: params.since_seen.trim() } : {}),
     ...(options.browserButton && params.browser_handoff !== undefined
       ? {
