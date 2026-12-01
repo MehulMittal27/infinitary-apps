@@ -1,17 +1,22 @@
-import type { KeptPages } from "./keptPages";
+import { randomUUID } from "node:crypto";
+import type { BrowserWait, KeptPages } from "./keptPages";
 
 export type BrowserSlot = { once: string };
 
-type Place = { since: number; once?: string; sending?: boolean };
+type Place = BrowserWait & { owed?: boolean; sending?: AbortController };
 
 export type SlotLineOptions = {
   max: number;
-  session: string;
   open: { readonly size: number; has: (taskId: string) => boolean };
   now: () => number;
   kept?: Pick<KeptPages, "waiting" | "setWaiting"> | undefined;
   wake?:
-    | ((taskId: string, slot: BrowserSlot, done: (delivered: boolean) => void) => unknown)
+    | ((
+        taskId: string,
+        slot: BrowserSlot,
+        done: (delivered: boolean) => void,
+        signal: AbortSignal,
+      ) => unknown)
     | undefined;
   wakes?: (() => boolean) | undefined;
 };
@@ -22,7 +27,6 @@ export class SlotLine {
   private readonly opening: string[] = [];
   private readonly unremoved = new Set<string>();
   private last = 0;
-  private sent = 0;
   private free: number;
   private closed = false;
 
@@ -30,8 +34,12 @@ export class SlotLine {
     this.free = Math.max(0, options.max - options.open.size);
   }
 
-  has(taskId: string): boolean {
-    return this.places.has(taskId);
+  has(taskId: string, once?: string): boolean {
+    const place = this.places.get(taskId);
+    return (
+      !!place &&
+      (once === undefined || (!this.closed && place.owed === true && place.once === once))
+    );
   }
 
   take(taskId: string): "full" | (() => void) {
@@ -50,38 +58,40 @@ export class SlotLine {
 
   join(taskId: string): "joined" | "unsaved" | "unwoken" {
     if (!this.waking()) return "unwoken";
-    const existing = this.places.get(taskId);
-    if (!existing || existing.once) {
-      const kept = existing ? undefined : this.kept(taskId);
-      const since = kept ?? Math.max(this.options.now(), this.last + 1);
-      if (kept === undefined && this.options.kept) {
-        if (!this.options.kept.setWaiting(taskId, since)) return "unsaved";
+    if (!this.places.has(taskId)) {
+      const kept = this.kept(taskId);
+      const place = kept ?? {
+        since: Math.max(this.options.now(), this.last + 1),
+        once: `browser-slot:${randomUUID()}`,
+      };
+      if (!kept && this.options.kept) {
+        if (!this.options.kept.setWaiting(taskId, place)) return "unsaved";
         this.unremoved.delete(taskId);
       }
-      this.last = Math.max(this.last, since);
-      this.places.set(taskId, { since });
+      this.last = Math.max(this.last, place.since);
+      this.places.set(taskId, place);
     }
     return "joined";
   }
 
   leave(taskId: string): void {
-    const existed = this.places.delete(taskId);
-    if (existed || this.kept(taskId) !== undefined) this.erase(taskId);
+    if (this.closed) return;
+    const place = this.places.get(taskId);
+    this.places.delete(taskId);
+    place?.sending?.abort();
+    if (place || this.kept(taskId) !== undefined) this.erase(taskId);
+    // Departure leaves its notification opportunity unspent, but only while capacity is free.
+    if (place?.owed) this.free = Math.max(0, this.free - 1);
+    this.settle();
   }
 
   resume(taskIds: readonly string[]): void {
-    const restored: [string, Place][] = [];
     for (const taskId of taskIds) {
-      const since = this.kept(taskId);
-      if (since === undefined || this.places.has(taskId)) continue;
-      const place = { since };
-      this.places.set(taskId, place);
-      restored.push([taskId, place]);
-      this.last = Math.max(this.last, since);
-    }
-    // Restart closes every browser, so each surviving waiter receives one notification.
-    for (const [taskId, place] of restored.sort(([, a], [, b]) => a.since - b.since)) {
-      this.owe(taskId, place);
+      const kept = this.kept(taskId);
+      if (!kept || this.places.has(taskId)) continue;
+      // Restart closes every browser; only newly restored places become owed.
+      this.places.set(taskId, { ...kept, owed: true });
+      this.last = Math.max(this.last, kept.since);
     }
     this.reconsider();
   }
@@ -98,22 +108,27 @@ export class SlotLine {
     this.free = free;
     for (const [taskId, place] of this.inOrder()) {
       if (freed === 0) break;
-      if (place.once || this.options.open.has(taskId) || this.opening.includes(taskId)) continue;
-      this.owe(taskId, place);
+      if (place.owed || this.options.open.has(taskId) || this.opening.includes(taskId)) continue;
+      place.owed = true;
       freed--;
     }
     if (!this.waking()) return;
     for (const [taskId, place] of this.inOrder()) {
-      if (!place.once || place.sending || this.places.get(taskId) !== place) continue;
-      const once = place.once;
-      place.sending = true;
+      if (!place.owed || place.sending || this.places.get(taskId) !== place) continue;
+      const sending = new AbortController();
+      place.sending = sending;
       const done = (delivered: boolean): void => {
-        if (this.places.get(taskId) !== place || place.once !== once) return;
-        place.sending = false;
-        if (delivered) this.leave(taskId);
+        if (this.closed || this.places.get(taskId) !== place || place.sending !== sending) return;
+        place.sending = undefined;
+        if (delivered) {
+          // Acknowledgement spends the opportunity; unlike departure it does not pass it on.
+          this.places.delete(taskId);
+          this.erase(taskId);
+        }
       };
       try {
-        if (this.options.wake?.(taskId, { once }, done) !== false) done(true);
+        if (this.options.wake?.(taskId, { once: place.once }, done, sending.signal) !== false)
+          done(true);
       } catch (error) {
         done(false);
         console.warn("[browser] notification delivery failed:", error);
@@ -123,18 +138,15 @@ export class SlotLine {
 
   close(): void {
     this.closed = true;
+    for (const place of this.places.values()) place.sending?.abort();
     this.eraseAgain();
-  }
-
-  private owe(taskId: string, place: Place): void {
-    place.once ??= `browser-slot:${this.options.session}:${taskId}:${++this.sent}`;
   }
 
   private waking(): boolean {
     return !this.closed && this.options.wake !== undefined && this.options.wakes?.() !== false;
   }
 
-  private kept(taskId: string): number | undefined {
+  private kept(taskId: string): BrowserWait | undefined {
     return this.unremoved.has(taskId) ? undefined : this.options.kept?.waiting(taskId);
   }
 

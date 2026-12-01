@@ -4,11 +4,15 @@
       "id": "browser-waits-in-line",
       "kind": "fix",
       "title": "A crewmate waiting for a browser is told when one frees",
-      "body": "A computer runs four task browsers at once. A crewmate refused another now joins a first-come wait list and receives one wake when a browser stops. No slot is reserved; if another task opens first, it can ask again and rejoin the line. Previously, the refusal promised an open after one closed, but nothing waited or woke it.",
+      "body": "A computer can have four task browsers open or opening at once. If another is refused, its crewmate joins a first-come wait list and receives one notification when a browser stops. No capacity is reserved; a task that loses the opening can ask again and rejoin. The project-page and Open again buttons explain that opening browsers count toward the limit. Previously, a refusal promised a later opening without keeping a wait list or waking the crewmate.",
       "area": "crewmates",
-      "noPicture": "Nothing on screen changes: the crewmate is told to wait, and is woken when its turn comes.",
       "provenance": {
         "origin": "change"
+      },
+      "picture": {
+        "dark": "browser-waits-in-line-dark.webp",
+        "light": "browser-waits-in-line-light.webp",
+        "alt": "The intentionally empty browser view shows the four-browser capacity refusal, Open again, and the task’s permitted sign-ins caption."
       }
     }
   ],

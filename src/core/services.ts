@@ -1378,6 +1378,7 @@ export async function createServices(
     log: (line) => console.warn(`[infinitary] ${line}`),
   });
   ticker.register("outside-data", TICK_PERIOD_MS, () => savedOutsideData.sweep());
+  ticker.register("browser-notifications", TICK_PERIOD_MS, () => browsers?.reconsiderWaiting());
   if (!options.paused) ticker.start();
   // R2 wakes: a job exit reaches its owner - the agent through the durable
   // inbox, a crewmate as its next turn. Jobs interrupted by the last quit

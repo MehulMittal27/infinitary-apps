@@ -41,16 +41,20 @@ Callers drive every browser through `TaskBrowsers`, and import the shapes and wo
 
 Each computer keeps its own first-come wait list (`SlotLine`, `src/core/browser/slotLine.ts`).
 A refused crewmate open joins it once; asking again keeps the same place.
-The place is saved as `waiting.since` in that task's existing `browser.json`; a failed save promises no wake.
+The place and its wake identity are saved as `waiting.since` and `waiting.once` in that task's existing `browser.json`; a failed save promises no wake.
 When a browser stops, the oldest waiting task receives one durable `browser-slot` wake through its normal inbox, named by `once` for deduplication.
-The notified task leaves the list; another refusal puts it at the end again.
+The task leaves the list after durable delivery is acknowledged; another refusal then puts it at the end again.
+Before acknowledgement, duplicate refusals keep the original place and name, even if the notification was selected but unsent or its enqueue failed.
 No capacity is reserved and there is no deadline: another task or the captain may open first.
 The wake says a browser became available, not that one is guaranteed to remain free.
 The limit stays four, including browsers still opening; admission checks and starts are atomic, and nothing is stopped to make room.
-Closing or moving a waiting task removes its place; a successful open does too.
+Closing or moving a waiting task removes its place and cancels its pending notification request; a successful open does too.
+If its notification opportunity remains unspent and capacity is still free, the next eligible waiter is notified without another browser stopping.
 A restart closes every browser, so the owner restores saved places and notifies those tasks in order.
 A computer that runs work sends the event only to a home listing `browser-slot-wake`; an older home gets no event and no promise of a wake.
-An owed notification retains its once-name across reconnect and waits through an incompatible welcome.
+An owed notification retains its saved once-name across reconnect and owner restart, including a restart after inbox commit but before acknowledgement.
+An older saved place without a name derives one from its task and saved join time.
+A failed enqueue leaves the task idle and its place intact; each owner retries through the ordinary notification path on its existing ticker, with no further browser action needed.
 The saved place remains until the home acknowledges the notification; reconnect never rereads the full task list after the initial restore.
 This notification uses ordinary model input: there are no offer markers, expiry projections, provider hooks or summary changes.
 
@@ -805,7 +809,8 @@ The captain reads and drives it from the home as the captain does one here (`Pla
 - What that computer has the home do once - a line on the task's timeline, the crewmate's wake on a return - arrives as a work request that the conversation's ledger answers once (`inf:work:browser-event`, `docs/helper.md` "Holding a conversation").
   It keeps its own wait list ("Waiting for a free browser"), and a waiting task's notification arrives as the `slot` event with its once-name.
   That computer keeps the list only for a home that lists the `browser-slot-wake` change, so with an older home a refused open says to try again later and promises no wake.
-  Both events, and `unanswered`, are checked against the home's list as each connection sends them, so a request kept across a reconnect never reaches an older home (`HomeLink.ask`).
+  The `slot` and `unanswered` events are checked against the home's list as each connection sends them, so a request kept across a reconnect never reaches an older home (`HomeLink.ask`).
+  A slot request also rechecks its named place before each send, so a departed task's deferred notification cannot replay.
   A turn that comes while it has no connection is held, unsent, for the next welcome from a home that lists the change ("Waiting for a free browser"); only the first such welcome of a run reads the kept line from disk.
   Its stopped pages are kept in each task's folder there, and a page nothing answers at is checked there; the crewmate's wake for it arrives as the `unanswered` event, which that computer sends only to a home that lists the `page-unanswered` change, so an older home wakes nobody.
 - That computer keeps its own signed-in sites, in its own kept profile and its own `WebSignIns`, and nothing of a sign-in crosses between computers (`kept-sign-ins`, `src/shared/contract-changes/`).
@@ -908,7 +913,9 @@ It also holds every line of a long page with its words and whether the window sh
 `taskBrowsers.handoff.test.ts` holds `withdraw` keeping the browser and its pages and handing the commands back, refused with nothing waiting and once the captain holds the browser.
 `taskBrowsers.reading.test.ts` also holds the background notice that the page itself loaded, the no-route notice and lead, and the passkey notice.
 `taskBrowsers.waiting.test.ts` owns FIFO order, duplicate-place retention, no reservation, leaving on task closure or successful opening, atomic admission including openings, persisted restart order and save failures.
-`slotLine.dispatch.test.ts` covers notification acknowledgements and retries; the helper tests cover compatible reconnects without an extra notification.
+`slotLine.dispatch.test.ts` covers stable persisted names across owner restart, unconfirmed duplicate joins, acknowledgement identity, retry and departure passing an unspent opportunity only while capacity remains free.
+`helper/browserNotifications.test.ts` exercises normal work startup and the real HomeLink: restart after inbox commit but before acknowledgement, ticker retry after a failed inbox transaction, and departure before replay.
+The browser-owner helper tests cover compatible reconnects without an extra notification.
 `homeTaskBrowsers.test.ts`, `cardActions.browser.test.ts` and `helper/browsers.test.ts` hold a closed task leaving the list, the wake reaching its crewmate once, and a computer that runs work waking through a home that lists the change.
 `taskBrowsers.asks.test.ts` holds a site's asks: every ask no while the crewmate drives, a permission waiting for Allow once or Not now one at a time, going when its call ends and taken back at Return control, and a passkey told no on the built-in engine, told no in Chrome away from its computer or once the captain moves away, and run behind Show Chrome window at it.
 `taskBrowsers.copy.test.ts` holds a site's copy: writes allowed from Take control until Return control, the page's copy carried back only for a window on another computer, and a right click left to the browser answered as `menu`; `placedBrowsers.test.ts` holds both coming back from that computer.

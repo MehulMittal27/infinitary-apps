@@ -273,7 +273,6 @@ export class CardBrowserClicks {
     const record = tasks.get(taskId);
     if (!record || record.status === "done" || record.status === "dropped") return true;
     if (this.core.options.inbox.woken(taskId, slot.once)) return true;
-    tasks.turns.endIdle(taskId);
     const wake: TypedWake = {
       facts: { kind: "browser-slot" },
       once: slot.once,
@@ -282,7 +281,9 @@ export class CardBrowserClicks {
       console.warn("[crew] browser-slot steer not delivered:", caught);
     });
     // The durable mark is written before steerInternal starts any asynchronous delivery.
-    return this.core.options.inbox.woken(taskId, slot.once);
+    const queued = this.core.options.inbox.woken(taskId, slot.once);
+    if (queued) tasks.turns.endIdle(taskId);
+    return queued;
   }
 
   /**

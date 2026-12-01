@@ -483,6 +483,54 @@
       <string>· عبر %1$ld مهمة</string>
     </dict>
   </dict>
+  <key>cardBrowserCapacityProject</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>عدد متصفحات المهام المفتوحة أو قيد الفتح على هذا الحاسوب: %1$ld. أوقف أحدها، ثم اضغط الزر مرة أخرى.</string>
+      <key>one</key>
+      <string>هناك %1$ld متصفح مهام مفتوح أو قيد الفتح على هذا الحاسوب. أوقف أحدها، ثم اضغط الزر مرة أخرى.</string>
+      <key>two</key>
+      <string>هناك %1$ld متصفحا مهام مفتوحان أو قيد الفتح على هذا الحاسوب. أوقف أحدها، ثم اضغط الزر مرة أخرى.</string>
+      <key>few</key>
+      <string>هناك %1$ld متصفحات مهام مفتوحة أو قيد الفتح على هذا الحاسوب. أوقف أحدها، ثم اضغط الزر مرة أخرى.</string>
+      <key>many</key>
+      <string>هناك %1$ld متصفح مهام مفتوحًا أو قيد الفتح على هذا الحاسوب. أوقف أحدها، ثم اضغط الزر مرة أخرى.</string>
+      <key>other</key>
+      <string>عدد متصفحات المهام المفتوحة أو قيد الفتح على هذا الحاسوب: %1$ld. أوقف أحدها، ثم اضغط الزر مرة أخرى.</string>
+    </dict>
+  </dict>
+  <key>cardBrowserCapacityReopen</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>عدد متصفحات المهام المفتوحة أو قيد الفتح على هذا الحاسوب: %1$ld. أوقف أحدها، ثم افتح هذا المتصفح مرة أخرى.</string>
+      <key>one</key>
+      <string>هناك %1$ld متصفح مهام مفتوح أو قيد الفتح على هذا الحاسوب. أوقف أحدها، ثم افتح هذا المتصفح مرة أخرى.</string>
+      <key>two</key>
+      <string>هناك %1$ld متصفحا مهام مفتوحان أو قيد الفتح على هذا الحاسوب. أوقف أحدها، ثم افتح هذا المتصفح مرة أخرى.</string>
+      <key>few</key>
+      <string>هناك %1$ld متصفحات مهام مفتوحة أو قيد الفتح على هذا الحاسوب. أوقف أحدها، ثم افتح هذا المتصفح مرة أخرى.</string>
+      <key>many</key>
+      <string>هناك %1$ld متصفح مهام مفتوحًا أو قيد الفتح على هذا الحاسوب. أوقف أحدها، ثم افتح هذا المتصفح مرة أخرى.</string>
+      <key>other</key>
+      <string>عدد متصفحات المهام المفتوحة أو قيد الفتح على هذا الحاسوب: %1$ld. أوقف أحدها، ثم افتح هذا المتصفح مرة أخرى.</string>
+    </dict>
+  </dict>
   <key>cardCarriedNotes</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

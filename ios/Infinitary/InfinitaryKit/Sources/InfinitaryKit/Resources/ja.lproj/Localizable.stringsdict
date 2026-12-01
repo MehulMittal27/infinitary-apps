@@ -283,6 +283,34 @@
       <string>· %1$ld件のタスク経由</string>
     </dict>
   </dict>
+  <key>cardBrowserCapacityProject</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>このコンピューターでは、タスク用ブラウザーがすでに%1$ld個開いているか、起動中です。1つ停止してから、もう一度ボタンを押してください。</string>
+    </dict>
+  </dict>
+  <key>cardBrowserCapacityReopen</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>このコンピューターでは、タスク用ブラウザーがすでに%1$ld個開いているか、起動中です。1つ停止してから、もう一度これを開いてください。</string>
+    </dict>
+  </dict>
   <key>cardCarriedNotes</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

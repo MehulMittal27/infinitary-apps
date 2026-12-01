@@ -283,6 +283,34 @@
       <string>· 經過 %1$ld 項任務</string>
     </dict>
   </dict>
+  <key>cardBrowserCapacityProject</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>這台電腦上已有 %1$ld 個任務瀏覽器開啟或正在開啟。停止其中一個，再按一次按鈕。</string>
+    </dict>
+  </dict>
+  <key>cardBrowserCapacityReopen</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>這台電腦上已有 %1$ld 個任務瀏覽器開啟或正在開啟。停止其中一個，再重新開啟此瀏覽器。</string>
+    </dict>
+  </dict>
   <key>cardCarriedNotes</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

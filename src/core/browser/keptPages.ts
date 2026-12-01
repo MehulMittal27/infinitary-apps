@@ -37,7 +37,7 @@ const keptFileSchema = z.object({
   /** The signed-in sites the task may use: site to entry id. */
   saved: z.record(z.string().min(1), z.string().min(1)).optional(),
   /** Its place in line for a browser: the earliest `since` is first. */
-  waiting: z.object({ since: z.number() }).optional(),
+  waiting: z.object({ since: z.number(), once: z.string().min(1).optional() }).optional(),
 });
 
 type KeptFile = z.infer<typeof keptFileSchema>;
@@ -48,19 +48,19 @@ export type KeptPage = {
   saved?: Record<string, string>;
 };
 
+export type BrowserWait = { since: number; once: string };
+
 /** Where each task's stopped page and place in line are kept; a task with no folder keeps neither. */
 export type KeptPages = {
   read: (taskId: string) => KeptPage | undefined;
   write: (taskId: string, page: KeptPage) => void;
   /** The stopped page goes; a place in line stays. */
   remove: (taskId: string) => void;
-  /** When the task joined the wait list, or nothing when it has no place there. */
-  waiting: (taskId: string) => number | undefined;
+  waiting: (taskId: string) => BrowserWait | undefined;
   /**
-   * Keeps the task's place in line, or with no time drops it; the stopped page
-   * stays. False when the disk did not take the change.
+   * The stopped page stays; false means the disk did not take the change.
    */
-  setWaiting: (taskId: string, since: number | undefined) => boolean;
+  setWaiting: (taskId: string, place: BrowserWait | undefined) => boolean;
 };
 
 export function keptPagesIn(folderOf: (taskId: string) => string | undefined): KeptPages {
@@ -127,11 +127,16 @@ export function keptPagesIn(folderOf: (taskId: string) => string | undefined): K
     remove: (taskId) => {
       change(taskId, ({ waiting }) => (waiting ? { waiting } : {}));
     },
-    waiting: (taskId) => readable(taskId).waiting?.since,
-    setWaiting: (taskId, since) =>
+    waiting: (taskId) => {
+      const waiting = readable(taskId).waiting;
+      if (!waiting) return undefined;
+      // Older records lack a name; deriving it preserves identity across repeated restores.
+      return { ...waiting, once: waiting.once ?? `browser-slot:${taskId}:${waiting.since}` };
+    },
+    setWaiting: (taskId, waiting) =>
       change(taskId, ({ waiting: _before, ...page }) => ({
         ...page,
-        ...(since === undefined ? {} : { waiting: { since } }),
+        ...(waiting === undefined ? {} : { waiting }),
       })),
   };
 }

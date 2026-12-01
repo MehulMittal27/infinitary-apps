@@ -59,6 +59,16 @@
   "cardBrowserBlockedLocal": "Infinitary blocked {site}, a program on the browser's computer that the crewmate has not opened.",
   "cardBrowserBlockedLocalHeld": "Infinitary blocked {site}, a program on the browser's computer. Return control, and the crewmate can let the page reach it.",
   "cardBrowserBlockedPrivate": "Infinitary blocked {site}, an address on a private network. A task browser reaches a private site only by its name, once you allow that name in Settings.",
+  "cardBrowserCapacityProject": {
+    "plural": "count",
+    "one": "{count} task browser is already open or opening on this computer. Stop one, then press the button again.",
+    "other": "{count} task browsers are already open or opening on this computer. Stop one, then press the button again."
+  },
+  "cardBrowserCapacityReopen": {
+    "plural": "count",
+    "one": "{count} task browser is already open or opening on this computer. Stop one, then open this again.",
+    "other": "{count} task browsers are already open or opening on this computer. Stop one, then open this again."
+  },
   "cardBrowserCopyAddress": "Copy page address",
   "cardBrowserFit": "Fit",
   "cardBrowserForward": "Forward",

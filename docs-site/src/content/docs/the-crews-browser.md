@@ -29,7 +29,7 @@ A site that asks for a passkey is told there is none, so it offers another way, 
 When a page needs a sign-in, a code or a payment, the crewmate asks you ([below](#when-a-page-needs-you)).
 
 The browser stops when the crewmate closes it, when you press **Stop browser**, when its task closes, after 30 minutes unused while nobody watches, or when Infinitary quits.
-A computer runs at most four task browsers at once.
+A computer runs at most four task browsers at once, counting browsers that are still opening.
 When none is free, a refused crewmate open joins this computer’s first-come wait list. When a browser stops, Infinitary wakes the first task once. No slot is reserved: another task or your own open may take it first.
 
 ## Watch it work

@@ -363,6 +363,42 @@
       <string>· por meio de %1$ld tarefas</string>
     </dict>
   </dict>
+  <key>cardBrowserCapacityProject</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Já há %1$ld navegador de tarefas aberto ou abrindo neste computador. Pare um e pressione o botão novamente.</string>
+      <key>other</key>
+      <string>Já há %1$ld navegadores de tarefas abertos ou abrindo neste computador. Pare um e pressione o botão novamente.</string>
+      <key>many</key>
+      <string>Já há %1$ld navegadores de tarefas abertos ou abrindo neste computador. Pare um e pressione o botão novamente.</string>
+    </dict>
+  </dict>
+  <key>cardBrowserCapacityReopen</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Já há %1$ld navegador de tarefas aberto ou abrindo neste computador. Pare um e abra este novamente.</string>
+      <key>other</key>
+      <string>Já há %1$ld navegadores de tarefas abertos ou abrindo neste computador. Pare um e abra este novamente.</string>
+      <key>many</key>
+      <string>Já há %1$ld navegadores de tarefas abertos ou abrindo neste computador. Pare um e abra este novamente.</string>
+    </dict>
+  </dict>
   <key>cardCarriedNotes</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

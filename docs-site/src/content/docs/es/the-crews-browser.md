@@ -1,5 +1,5 @@
 ---
-source: 53d0dd4d61050a38
+source: 5fe90322ce5325fe
 title: El navegador de la tripulación
 description: Un tripulante puede abrir sitios web en un navegador propio para su tarea. Míralo trabajar, toma el control cuando una página te necesite y decide cuáles de tus inicios de sesión pueden usar las tareas posteriores.
 ---
@@ -30,7 +30,7 @@ A un sitio que pide una llave de acceso se le dice que no hay ninguna, así que 
 Cuando una página necesita un inicio de sesión, un código o un pago, el tripulante te pregunta ([más abajo](#when-a-page-needs-you)).
 
 El navegador se detiene cuando el tripulante lo cierra, cuando presionas **Detener el navegador**, cuando se cierra su tarea, tras 30 minutos sin uso mientras nadie lo mira, o cuando se cierra Infinitary.
-Una computadora ejecuta como máximo cuatro navegadores de tareas a la vez.
+Una computadora admite como máximo cuatro navegadores de tareas a la vez, incluidos los que todavía se están abriendo.
 Si no hay ningún navegador libre, la solicitud rechazada entra en la cola de ese equipo por orden de llegada. Cuando se detiene un navegador, Infinitary avisa una vez a la primera tarea. No se reserva ninguna plaza: otra tarea o tú pueden ocuparla antes.
 
 ## Míralo trabajar {#watch-it-work}

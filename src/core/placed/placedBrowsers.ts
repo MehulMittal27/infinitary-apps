@@ -854,6 +854,10 @@ export class HomeBrowsers {
     this.local.resumeWaiting(taskIds);
   }
 
+  reconsiderWaiting(): void {
+    this.local.reconsiderWaiting();
+  }
+
   /** This app quits: its own browsers go; a browser on another computer goes with that computer's run. */
   closeAll(): void {
     this.local.closeAll();

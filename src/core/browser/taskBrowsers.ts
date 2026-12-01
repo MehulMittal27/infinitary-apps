@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { HERE } from "@shared/deviceNames";
+import * as m from "@shared/i18n/messages.generated";
 import { listsPrivateSite } from "@shared/privateSites";
 import {
   FRESH_LOOK_WORDS,
@@ -41,7 +42,6 @@ import {
   type HandBack,
   isBrowserHandled,
   loadOwn,
-  NUMBER_WORDS,
   type PageEntry,
   pageAddress,
   Queues,
@@ -282,7 +282,6 @@ export class TaskBrowsers {
     this.session = options.session ?? randomUUID();
     this.slots = new SlotLine({
       max: this.max,
-      session: this.session,
       open: this.browsers,
       now: options.now ?? Date.now,
       kept: options.kept,
@@ -354,9 +353,9 @@ export class TaskBrowsers {
     void this.keptGuard?.then((guard) => guard?.recheck?.());
   }
 
-  /** Whether the task is in line for a browser here. */
-  isWaiting(taskId: string): boolean {
-    return this.slots.has(taskId);
+  /** Deferred sends check the named place again so departure or rejoin cannot revive an old wake. */
+  isWaiting(taskId: string, once?: string): boolean {
+    return this.slots.has(taskId, once);
   }
 
   /**
@@ -896,7 +895,7 @@ export class TaskBrowsers {
       if (typeof slot === "string") {
         return {
           ok: false,
-          text: `${NUMBER_WORDS[this.max] ?? this.max} task browsers are already open or opening on ${HERE.this}. Stop one, then press the button again.`,
+          text: m.cardBrowserCapacityProject({ count: this.max }),
         };
       }
       const server = await this.serveFolder(page.folder);
@@ -1703,7 +1702,7 @@ export class TaskBrowsers {
       server?.close();
       return {
         ok: false,
-        text: `${NUMBER_WORDS[this.max] ?? this.max} task browsers are already open or opening on ${HERE.this}. Stop one, then open this again.`,
+        text: m.cardBrowserCapacityReopen({ count: this.max }),
       };
     }
     const why = this.stopped.get(taskId);

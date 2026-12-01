@@ -59,6 +59,16 @@
   "cardBrowserBlockedLocal": "Infinitary hat {site} blockiert, ein Programm auf dem Computer des Browsers, das das Crewmitglied noch nicht geöffnet hat.",
   "cardBrowserBlockedLocalHeld": "Infinitary hat {site} blockiert, ein Programm auf dem Computer des Browsers. Gib die Kontrolle zurück, dann kann das Crewmitglied die Seite dorthin lassen.",
   "cardBrowserBlockedPrivate": "Infinitary hat {site} blockiert, eine Adresse in einem privaten Netzwerk. Ein Aufgabenbrowser erreicht eine private Seite nur über ihren Namen, wenn du diesen Namen in den Einstellungen erlaubst.",
+  "cardBrowserCapacityProject": {
+    "plural": "count",
+    "one": "Auf diesem Computer ist bereits {count} Aufgabenbrowser geöffnet oder wird gerade geöffnet. Stopp einen und drück dann den Button noch einmal.",
+    "other": "Auf diesem Computer sind bereits {count} Aufgabenbrowser geöffnet oder werden gerade geöffnet. Stopp einen und drück dann den Button noch einmal."
+  },
+  "cardBrowserCapacityReopen": {
+    "plural": "count",
+    "one": "Auf diesem Computer ist bereits {count} Aufgabenbrowser geöffnet oder wird gerade geöffnet. Stopp einen und öffne diesen dann erneut.",
+    "other": "Auf diesem Computer sind bereits {count} Aufgabenbrowser geöffnet oder werden gerade geöffnet. Stopp einen und öffne diesen dann erneut."
+  },
   "cardBrowserCopyAddress": "Seitenadresse kopieren",
   "cardBrowserFit": "Einpassen",
   "cardBrowserForward": "Vorwärts",

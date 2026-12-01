@@ -10,15 +10,19 @@ describe("a browser notification awaiting durable delivery", () => {
     const open = new Set(["t1", "t2", "t3", "t4"]);
     const folder = scratchDir("infinitary-notification-dispatch-");
     const kept = keptPagesIn((id) => join(folder, id));
-    const wakes: { task: string; slot: BrowserSlot; done: (delivered: boolean) => void }[] = [];
+    const wakes: {
+      task: string;
+      slot: BrowserSlot;
+      done: (delivered: boolean) => void;
+      signal: AbortSignal;
+    }[] = [];
     const owner = new SlotLine({
       max: 4,
-      session: "run-1",
       open,
       kept,
       now: () => 1_000,
-      wake: (task, slot, done) => {
-        wakes.push({ task, slot, done });
+      wake: (task, slot, done, signal) => {
+        wakes.push({ task, slot, done, signal });
         return false;
       },
     });
@@ -32,7 +36,7 @@ describe("a browser notification awaiting durable delivery", () => {
   it("keeps the place until acknowledgement without starting a second pending send", () => {
     const h = line();
     expect(h.wakes.map((wake) => wake.task)).toEqual(["t5"]);
-    expect(h.kept.waiting("t5")).toBe(1_000);
+    expect(h.kept.waiting("t5")?.since).toBe(1_000);
     h.owner.reconsider();
     expect(h.wakes).toHaveLength(1);
     h.wakes[0]?.done(true);
@@ -51,12 +55,13 @@ describe("a browser notification awaiting durable delivery", () => {
     if (typeof taken === "function") taken();
   });
 
-  it("rejoins a refused notified task at the tail even before its old acknowledgement arrives", () => {
+  it("rejoins an acknowledged task at the tail without letting a repeated old acknowledgement erase it", () => {
     const h = line();
     const taken = h.owner.take("newcomer");
     expect(typeof taken).toBe("function");
     h.open.add("newcomer");
     if (typeof taken === "function") taken();
+    h.wakes[0]?.done(true);
     h.owner.join("t5");
     h.wakes[0]?.done(true);
     expect(h.owner.has("t5")).toBe(true);
@@ -67,6 +72,62 @@ describe("a browser notification awaiting durable delivery", () => {
     h.owner.settle();
     expect(h.wakes.map((wake) => wake.task)).toEqual(["t5", "t6", "t5"]);
     expect(h.wakes[2]?.slot.once).not.toBe(h.wakes[0]?.slot.once);
+  });
+
+  it("preserves an unconfirmed place and name across duplicate refusals and rejected delivery", () => {
+    const h = line();
+    const original = h.kept.waiting("t5");
+    h.owner.join("t5");
+    expect(h.kept.waiting("t5")).toEqual(original);
+    h.wakes[0]?.done(false);
+    h.owner.join("t5");
+    h.owner.reconsider();
+    expect(h.wakes.map((wake) => wake.task)).toEqual(["t5", "t5"]);
+    expect(h.wakes[1]?.slot.once).toBe(original?.once);
+    h.wakes[0]?.done(true);
+    expect(h.owner.has("t5")).toBe(true);
+    h.wakes[1]?.done(true);
+    expect(h.owner.has("t5")).toBe(false);
+  });
+
+  it("restores the original named place after owner shutdown without recording acknowledgement", () => {
+    const h = line();
+    const original = h.wakes[0]?.slot.once;
+    h.owner.close();
+    const restored: { task: string; slot: BrowserSlot }[] = [];
+    const next = new SlotLine({
+      max: 4,
+      open: new Set<string>(),
+      now: () => 1_000,
+      kept: h.kept,
+      wake: (task, slot) => {
+        restored.push({ task, slot });
+      },
+    });
+    next.resume(["t6", "t5"]);
+    expect(restored.map((wake) => wake.task)).toEqual(["t5", "t6"]);
+    expect(restored[0]?.slot.once).toBe(original);
+    expect(h.wakes[0]?.signal.aborted).toBe(true);
+  });
+
+  it("retires an unspent wake and notifies the next waiter without another capacity event", () => {
+    const h = line();
+    h.owner.leave("t5");
+    expect(h.wakes[0]?.signal.aborted).toBe(true);
+    expect(h.kept.waiting("t5")).toBeUndefined();
+    expect(h.wakes.map((wake) => wake.task)).toEqual(["t5", "t6"]);
+    h.wakes[0]?.done(true);
+    expect(h.owner.has("t6")).toBe(true);
+  });
+
+  it("does not pass on an opportunity already consumed by another open", () => {
+    const h = line();
+    const taken = h.owner.take("newcomer");
+    expect(typeof taken).toBe("function");
+    h.open.add("newcomer");
+    if (typeof taken === "function") taken();
+    h.owner.leave("t5");
+    expect(h.wakes.map((wake) => wake.task)).toEqual(["t5"]);
   });
 
   it("notifies the next FIFO place when another browser stops", () => {

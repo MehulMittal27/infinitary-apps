@@ -126,6 +126,29 @@ describe("the notification-only browser wait list (docs/task-browser.md)", () =>
     expect(kept.waiting("t5")).toBeUndefined();
   });
 
+  it("removes an already-listed task when it opens before its notification can be sent", async () => {
+    const folder = scratchDir("infinitary-listed-open-");
+    const kept = keptPagesIn((id) => join(folder, id));
+    let reachable = true;
+    const h = await full({ keptPages: kept, slotWakes: () => reachable });
+    await open(h, "t5");
+    reachable = false;
+    await h.browsers.forTask("t1").close();
+    expect(h.browsers.isWaiting("t5")).toBe(true);
+    expect(kept.waiting("t5")).toBeDefined();
+    expect((await open(h, "t5")).refused).toBeUndefined();
+    expect(h.browsers.isWaiting("t5")).toBe(false);
+    expect(kept.waiting("t5")).toBeUndefined();
+    reachable = true;
+    await h.browsers.forTask("t2").close();
+    expect(h.slots).toEqual([]);
+    h.browsers.closeAll();
+    const restarted = harness({ keptPages: kept });
+    restarted.browsers.resumeWaiting(["t5"]);
+    expect(restarted.slots).toEqual([]);
+    restarted.browsers.closeAll();
+  });
+
   it("does not promise a wake when the place cannot be saved", async () => {
     const folder = scratchDir("infinitary-unsaved-line-");
     writeFileSync(join(folder, "t5"), "not a directory");

@@ -186,6 +186,9 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     const h = await crewmateWithBrowser();
     await h.endTurn();
     const slot = { once: "browser-slot:run-1:write-failure:1" };
+    h.tasks.turns.markIdle(h.taskId);
+    const idleSince = h.tasks.get(h.taskId)?.idleSince;
+    expect(idleSince).toBeTypeOf("number");
     h.db.exec(`
       CREATE TEMP TRIGGER reject_browser_notification BEFORE INSERT ON inbox_once
       WHEN NEW.once_key = 'browser-slot:run-1:write-failure:1'
@@ -194,10 +197,12 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     expect(h.supervisor.cardActions.browserSlot(h.taskId, slot)).toBe(false);
     await tick();
     expect(h.inbox.woken(h.taskId, slot.once)).toBe(false);
+    expect(h.tasks.get(h.taskId)?.idleSince).toBe(idleSince);
     h.db.exec("DROP TRIGGER reject_browser_notification");
     expect(h.supervisor.cardActions.browserSlot(h.taskId, slot)).toBe(true);
     await tick();
     expect(h.inbox.woken(h.taskId, slot.once)).toBe(true);
+    expect(h.tasks.get(h.taskId)?.idleSince).toBeNull();
   });
 
   /**

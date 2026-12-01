@@ -190,14 +190,17 @@ describe('a work computer\'s kept page and outage, heard at the home (docs/task-
 // docs/task-browser.md: each computer notifies its FIFO waiters only through a compatible home.
 describe("a work computer's notification-only wait list", () => {
   it("sends one named wake to a compatible home and leaves no place after acknowledgement", async () => {
-    const h = await computerUnder(scratchDir("infinitary-work-line-"), () => ["browser-slot-wake"]);
+    const folders = scratchDir("infinitary-work-line-");
+    const h = await computerUnder(folders, () => ["browser-slot-wake"]);
     for (const id of ["t1", "t2", "t3", "t4"]) await h.open(id);
     expect((await h.open("t5")).text).toContain("This task is in line");
     await h.open("t5");
     await h.open("t6");
+    const name = keptPagesIn((id) => join(folders, id)).waiting("t5")?.once;
+    expect(name).toBeTypeOf("string");
     await h.computer.browsers.forTask("t1").close();
     await flush();
-    expect(h.woken).toEqual([{ task: "t5", slot: { once: expect.stringContaining(":t5:") } }]);
+    expect(h.woken).toEqual([{ task: "t5", slot: { once: name } }]);
     h.computer.homeReached();
     await flush();
     expect(h.woken).toHaveLength(1);
@@ -226,7 +229,7 @@ describe("a work computer's notification-only wait list", () => {
     expect(h.reads.heldTasks).toBe(1);
   });
 
-  it("restores the work program's saved places in FIFO order into the home's durable inbox once", async () => {
+  it("restores saved FIFO places into the durable inbox when its browser owner is explicitly reached", async () => {
     const home = setup(fakeCrewmate());
     const folders = scratchDir("infinitary-work-line-restart-");
     for (const id of ["t5", "t6"]) {
@@ -248,7 +251,7 @@ describe("a work computer's notification-only wait list", () => {
     );
     h.computer.homeReached();
     for (const id of ["t1", "t2", "t3", "t4", "t6", "t5"]) await h.open(id);
-    expect(kept.waiting("t6")).toBeLessThan(kept.waiting("t5") ?? 0);
+    expect(kept.waiting("t6")?.since).toBeLessThan(kept.waiting("t5")?.since ?? 0);
     expect(h.woken).toEqual([]);
     await h.restart();
     h.computer.homeReached();

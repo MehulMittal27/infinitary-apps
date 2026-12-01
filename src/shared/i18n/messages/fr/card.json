@@ -63,6 +63,18 @@
   "cardBrowserBlockedLocal": "Infinitary a bloqué {site}, un programme sur l’ordinateur du navigateur que l’équipier n’a pas encore ouvert.",
   "cardBrowserBlockedLocalHeld": "Infinitary a bloqué {site}, un programme sur l’ordinateur du navigateur. Rendez le contrôle, et l’équipier pourra laisser la page l’atteindre.",
   "cardBrowserBlockedPrivate": "Infinitary a bloqué {site}, une adresse sur un réseau privé. Un navigateur de tâche n’atteint un site privé que par son nom, une fois que vous autorisez ce nom dans les Réglages.",
+  "cardBrowserCapacityProject": {
+    "plural": "count",
+    "one": "{count} navigateur de tâche est déjà ouvert ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis appuyez à nouveau sur le bouton.",
+    "other": "{count} navigateurs de tâche sont déjà ouverts ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis appuyez à nouveau sur le bouton.",
+    "many": "{count} navigateurs de tâche sont déjà ouverts ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis appuyez à nouveau sur le bouton."
+  },
+  "cardBrowserCapacityReopen": {
+    "plural": "count",
+    "one": "{count} navigateur de tâche est déjà ouvert ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis ouvrez à nouveau celui-ci.",
+    "other": "{count} navigateurs de tâche sont déjà ouverts ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis ouvrez à nouveau celui-ci.",
+    "many": "{count} navigateurs de tâche sont déjà ouverts ou en cours d’ouverture sur cet ordinateur. Arrêtez-en un, puis ouvrez à nouveau celui-ci."
+  },
   "cardBrowserCopyAddress": "Copier l’adresse de la page",
   "cardBrowserFit": "Ajuster",
   "cardBrowserForward": "Suivant",

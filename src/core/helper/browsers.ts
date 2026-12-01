@@ -159,8 +159,8 @@ export class ComputerBrowsers {
       },
       // A waiting task's wake, only to a home that wakes it: with an older
       // one, a refused open joins no line (`browser-slot-wake.md`).
-      onSlot: (task, slot, sent) => {
-        this.event(task, { kind: "slot", ...slot }, sent);
+      onSlot: (task, slot, sent, signal) => {
+        this.event(task, { kind: "slot", ...slot }, sent, signal);
         return false;
       },
       slotWakes: () => listsChange(options.homeChanges?.() ?? null, BROWSER_SLOT_WAKE),
@@ -475,6 +475,7 @@ export class ComputerBrowsers {
     task: string | undefined,
     event: BrowserOrderEvent,
     done?: (delivered: boolean) => void,
+    signal?: AbortSignal,
   ): void {
     if (!task) return;
     const needs = EVENT_CHANGES[event.kind];
@@ -482,10 +483,11 @@ export class ComputerBrowsers {
       .ask(
         "inf:work:browser-event",
         [{ task, callId: randomUUID(), event }],
-        undefined,
+        signal,
         // Read again as each connection sends it: the home that welcomes it next may be older.
         needs
           ? () => {
+              if (event.kind === "slot" && !this.browsers.isWaiting(task, event.once)) return false;
               if (listsChange(this.options.homeChanges?.() ?? null, needs)) return true;
               return event.kind === "slot" ? "wait" : false;
             }

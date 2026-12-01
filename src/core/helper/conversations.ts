@@ -17,7 +17,7 @@ import { protectedPlaces } from "../files/fileReach";
 import { ForgeSignInStore } from "../forge";
 import { captureLoginPath, hostEnv } from "../hostEnv";
 import { JobManager } from "../jobs/jobManager";
-import { Ticker } from "../orchestrator/ticker";
+import { TICK_PERIOD_MS, Ticker } from "../orchestrator/ticker";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
 import { createPiSessionFactory } from "../pi/sessionFactory";
 import {
@@ -185,7 +185,7 @@ export async function startConversations(options: {
   load?: import("../placed/loadLine").LoadLine;
   /** What this computer's finished tasks left, which a cleanup look acts on (docs/leftover-programs.md). */
   leftBehind?: import("../tasks/leftBehind").LeftBehindHere;
-  ask: (channel: WorkInvokeChannel, args: unknown, signal?: AbortSignal) => Promise<unknown>;
+  ask: ComputerBrowsersOptions["ask"];
   /** Asks the home once, while it is in reach, and never again; a task browser's fact and pictures ride it. */
   tell?: (channel: WorkInvokeChannel, args: unknown) => Promise<unknown>;
   /** This computer's browser engine and command process; absent, it keeps no task browsers. */
@@ -281,6 +281,9 @@ export async function startConversations(options: {
           return undefined;
         })
       : undefined;
+  ticker.register("browser-notifications", TICK_PERIOD_MS, () =>
+    browsers?.browsers.reconsiderWaiting(),
+  );
   // The private copies a Secrets use binds here, in this app's own folder:
   // those an earlier run of this app left go before any use binds again.
   const secretRunsDir = join(options.dataDir, "secret-runs");
