@@ -9,6 +9,7 @@ import type { TaskRecord } from "../storage/taskRecordTypes";
 import { seedTask } from "../tasks/seedTask";
 import type { TaskChange } from "../tasks/taskWriter";
 import { openTaskChannel } from "./homeTaskBrowsers";
+import { keptPagesIn } from "./keptPages";
 import { TASK_BROWSER_IDLE_MS } from "./taskBrowsers";
 
 /**
@@ -159,6 +160,64 @@ describe("a closed task's browser", () => {
       }
     },
   );
+
+  // docs/task-browser.md: a departure removes even a saved-only place before startup restores the line.
+  it("retires a saved-only wait before restoration and gives a returning task a fresh tail place", async () => {
+    const home = setup(fakeCrewmate());
+    const folder = scratchDir("infinitary-browser-boot-move-");
+    const kept = keptPagesIn((id) => join(folder, id));
+    const previous = harness({ keptPages: kept });
+    const restarted = harness({ keptPages: kept });
+    const retirement = vi.spyOn(restarted.browsers, "closeTask");
+    try {
+      for (const id of ["t1", "t2", "t3", "t4", "t5", "t6"])
+        seedTask(home.tasks, { id, title: "Read the project page", status: "interrupted" });
+      for (const id of ["t1", "t2", "t3", "t4", "t5"])
+        await previous.browsers.forTask(id).navigate(APP);
+      const departed = kept.waiting("t5");
+      expect(departed).toBeDefined();
+      expect(kept.read("t5")).toBeUndefined();
+      previous.browsers.closeAll();
+      await openTaskChannel({
+        host: { app: { version: "0" } as never },
+        paths: { taskChannelDir: "" },
+        axiBinDir: "",
+        tasks: home.tasks,
+        jobs: { answering: () => undefined },
+        browsers: restarted.browsers,
+      });
+      expect(restarted.browsers.isWaiting("t5")).toBe(false);
+      home.tasks.placement.setDevice("t5", "work");
+      expect(kept.waiting("t5")).toBeUndefined();
+      home.tasks.note("t5", "The work continues on its computer.", { actor: "host", news: false });
+      expect(retirement.mock.calls.map(([id]) => id)).toEqual(["t5"]);
+      const local = ["t1", "t2", "t3", "t4", "t6"];
+      restarted.browsers.resumeWaiting(local);
+      await flush();
+      expect(restarted.slots).toEqual([]);
+      for (const id of ["t1", "t2", "t3", "t4"]) await restarted.browsers.forTask(id).navigate(APP);
+      await restarted.browsers.forTask("t6").navigate(APP);
+      const ahead = kept.waiting("t6");
+      expect(ahead).toBeDefined();
+      home.tasks.placement.setDevice("t5", null);
+      const refused = await restarted.browsers.forTask("t5").navigate(APP);
+      expect(refused.refused).toBe("refused");
+      const returned = kept.waiting("t5");
+      expect(returned).toBeDefined();
+      expect(returned?.once).not.toBe(departed?.once);
+      expect(returned?.since).toBeGreaterThan(ahead?.since ?? Infinity);
+      restarted.browsers.stopByCaptain("t1");
+      restarted.browsers.stopByCaptain("t2");
+      await flush();
+      expect(restarted.slots.map(({ taskId }) => taskId)).toEqual(["t6", "t5"]);
+    } finally {
+      retirement.mockRestore();
+      previous.browsers.closeAll();
+      restarted.browsers.closeAll();
+      await home.supervisor.disposeAll();
+      home.db.close();
+    }
+  });
 
   // The per-computer ownership rule retires one source, not each update of the remote record.
   it("retires an owned source once and never cleans up a task that was always remote", async () => {

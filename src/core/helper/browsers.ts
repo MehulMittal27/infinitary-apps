@@ -180,7 +180,7 @@ export class ComputerBrowsers {
           );
           return workRequests["inf:work:browser-slot-queued"].response.parse(answer).queued;
         } catch {
-          // A missing answer, including an incompatible welcome, proves no inbox commit.
+          // A missing answer leaves delivery unconfirmed; the inbox may already have committed.
           return false;
         } finally {
           clearTimeout(timer);

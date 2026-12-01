@@ -359,10 +359,7 @@ export class TaskBrowsers {
     return this.slots.has(taskId, once);
   }
 
-  /**
-   * A new run, whose browsers are all gone: each of these tasks that was in
-   * line is woken (docs/task-browser.md, "Waiting for a free browser").
-   */
+  /** Restart wakes saved places because none of the previous run's browsers remain. */
   resumeWaiting(taskIds: readonly string[]): void {
     this.slots.resume(taskIds);
   }
@@ -373,6 +370,7 @@ export class TaskBrowsers {
   }
 
   hasLocalWork(taskId: string): boolean {
+    if (this.options.kept?.waiting(taskId) !== undefined) return true;
     return this.queues.has(taskId) || this.isWaiting(taskId) || this.fact(taskId) !== undefined;
   }
 
