@@ -657,7 +657,7 @@ Typed words narrow the list to the commands whose words hold every one, its labe
 While it is open its keys reach nothing underneath, and the window's other commands refuse ("Command search is open").
 A nonempty query also finds offered settings by their labels and cataloged aliases, including English names in another language, and lists them under their sections.
 Choosing a setting opens its section and focuses the row without changing its value; a later page press or window-taken key cancels a focus still waiting for the row to mount.
-When availability changes while search is open, the highlighted result stays selected by its identity rather than its position.
+When availability changes while search is open, the highlighted result stays selected by its identity while it remains available; if it disappears, the selection falls back to its former position.
 
 Closing gives focus back at once to what had it (`closeCommandSearch`), and only then does a chosen command run, so a command that moves focus moves it from there.
 When focus was inside a card's or a panel's frame, the field inside it gets it back with its caret, as when the picture viewer closes ("Cards and frames"), unless the chosen command moves focus on.

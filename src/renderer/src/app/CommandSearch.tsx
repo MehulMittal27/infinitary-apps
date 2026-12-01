@@ -97,7 +97,6 @@ function SearchPanel({
   });
   useEffect(() => {
     if (!open) return;
-    let live = true;
     setAvailability({
       overlay: false,
       localSeat: false,
@@ -108,6 +107,12 @@ function SearchPanel({
       usageConnection: false,
       homeUpdate: false,
     });
+  }, [open]);
+  // Re-read after a welcome or reload, including reads refused while the link was down.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: linkReturns and caughtUp trigger the refresh
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
     void window.infinitary.cardOverlay
       .settings()
       .then((value) => {
@@ -180,7 +185,7 @@ function SearchPanel({
       stop();
       stopIntegrations();
     };
-  }, [open, canReadHomeUpdate]);
+  }, [open, canReadHomeUpdate, shell.linkReturns, shell.thisMac?.caughtUp]);
   const commands = commandRows(
     query,
     (id) => windowCommandRefusal(id, { ...shell, commandSearchOpen: false }),

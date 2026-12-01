@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
+import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
 import { commandSearch, pressWindowKey } from "./windowKeys";
 
@@ -318,5 +319,87 @@ test("search omits usage reporting when its row cannot read the home (maintainer
     await expect(search.row("setting:appearance/theme")).toBeVisible();
   } finally {
     await launched.close();
+  }
+});
+
+test("a paired home's fixed update words exclude its computer name (approved search scope)", async () => {
+  const home = await launchApp({
+    withMockProvider: true,
+    env: { INFINITARY_DEVICE_NAME: "Harbor Workstation" },
+  });
+  let view: Awaited<ReturnType<typeof launchApp>> | undefined;
+  try {
+    const invite = await home.page.evaluate(() =>
+      window.infinitary.devices.invite({ kind: "mac" }),
+    );
+    view = await launchApp({
+      withMockProvider: true,
+      env: { INFINITARY_DEVICE_NAME: "Field Workstation" },
+    });
+    await view.page.evaluate((link) => {
+      void window.infinitary.devices.join(link);
+    }, invite.link);
+    await expect(view.page.locator("[data-remote-control]")).toHaveAttribute(
+      "data-remote-control",
+      "in-reach",
+    );
+    const search = commandSearch(view.page);
+    await pressWindowKey(view.app, "k", ["meta"]);
+    await search.field.fill("Infinitary on");
+    const result = search.row("setting:general/home-update");
+    await expect(result).toBeVisible();
+    await search.field.fill("Harbor Workstation");
+    await expect(result).toHaveCount(0);
+  } finally {
+    if (view) await view.close();
+    await home.close();
+  }
+});
+
+test("search refreshes availability when its paired home returns (independent review)", async () => {
+  test.setTimeout(180_000);
+  const userDataDir = scratchDir("settings-search-reconnect-");
+  const env = { INFINITARY_DEVICE_NAME: "Home Workstation" };
+  let home: Awaited<ReturnType<typeof launchApp>> | undefined = await launchApp({
+    userDataDir,
+    withMockProvider: true,
+    env,
+  });
+  let view: Awaited<ReturnType<typeof launchApp>> | undefined;
+  try {
+    const invite = await home.page.evaluate(() =>
+      window.infinitary.devices.invite({ kind: "mac" }),
+    );
+    view = await launchApp({
+      withMockProvider: true,
+      env: { INFINITARY_DEVICE_NAME: "View Workstation" },
+    });
+    await view.page.evaluate((link) => {
+      void window.infinitary.devices.join(link);
+    }, invite.link);
+    await expect(view.page.locator("[data-remote-control]")).toHaveAttribute(
+      "data-remote-control",
+      "in-reach",
+    );
+    await home.close();
+    home = undefined;
+    await expect(view.page.locator("[data-remote-control]")).not.toHaveAttribute(
+      "data-remote-control",
+      "in-reach",
+    );
+    const search = commandSearch(view.page);
+    await pressWindowKey(view.app, "k", ["meta"]);
+    await search.field.fill("usage reporting");
+    const result = search.row("setting:subscriptions/usage-connection");
+    await expect(result).toHaveCount(0);
+    home = await launchApp({ userDataDir, withMockProvider: true, env });
+    await expect(view.page.locator("[data-remote-control]")).toHaveAttribute(
+      "data-remote-control",
+      "in-reach",
+    );
+    await expect(result).toBeVisible();
+  } finally {
+    if (view) await view.close();
+    if (home) await home.close();
   }
 });
