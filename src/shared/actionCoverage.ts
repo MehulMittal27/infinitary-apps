@@ -429,7 +429,6 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:work:browser": WORK_REQUEST,
   "inf:work:browser-frame": WORK_REQUEST,
   "inf:work:browser-event": WORK_REQUEST,
-  "inf:work:browser-slot-queued": WORK_REQUEST,
   "inf:work:secret-use": WORK_REQUEST,
   "inf:work:secret-take": WORK_REQUEST,
   "inf:work:secret-ask": WORK_REQUEST,
